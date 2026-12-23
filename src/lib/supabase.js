@@ -5,8 +5,9 @@ import { App as CapApp } from '@capacitor/app';
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
-export const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID || '';
-export const RAZORPAY_PLAN_ID = import.meta.env.VITE_RAZORPAY_PLAN_ID || '';
+export const RAZORPAY_PAYMENT_LINK =
+  import.meta.env.VITE_RAZORPAY_PAYMENT_LINK ||
+  'https://razorpay.me/@genemaxitsolutionprivatelimit';
 
 // Native Android/iOS deep-link callback registered in AndroidManifest.xml
 export const NATIVE_AUTH_REDIRECT_URL = 'com.praisemylord.app://login-callback';

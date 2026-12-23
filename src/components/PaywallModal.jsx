@@ -1,6 +1,6 @@
-import React, { useState } from 'react';
-import { Check, CreditCard, Loader2, RefreshCw, Sparkles, X } from 'lucide-react';
-import { RAZORPAY_KEY_ID, RAZORPAY_PLAN_ID } from '../lib/supabase';
+import React from 'react';
+import { Check, ExternalLink, RefreshCw, Sparkles, X } from 'lucide-react';
+import { RAZORPAY_PAYMENT_LINK } from '../lib/supabase';
 
 const PRO_FEATURES = [
   'Custom Jesus photo',
@@ -8,31 +8,6 @@ const PRO_FEATURES = [
   'Custom screen title',
   'Custom halo glow',
 ];
-
-function loadRazorpayScript() {
-  return new Promise((resolve, reject) => {
-    if (window.Razorpay) {
-      resolve(true);
-      return;
-    }
-    const existing = document.querySelector(
-      'script[src="https://checkout.razorpay.com/v1/checkout.js"]'
-    );
-    if (existing) {
-      existing.addEventListener('load', () => resolve(true));
-      existing.addEventListener('error', () =>
-        reject(new Error('Failed to load Razorpay Checkout.'))
-      );
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => reject(new Error('Failed to load Razorpay Checkout.'));
-    document.body.appendChild(script);
-  });
-}
 
 export default function PaywallModal({
   onClose,
@@ -42,89 +17,8 @@ export default function PaywallModal({
   statusNotice,
   onOpenLegal,
 }) {
-  const [subscribing, setSubscribing] = useState(false);
-  const [checkoutError, setCheckoutError] = useState('');
-
-  const isRazorpayConfigured =
-    Boolean(RAZORPAY_KEY_ID) &&
-    !RAZORPAY_KEY_ID.includes('your_key_id') &&
-    Boolean(RAZORPAY_PLAN_ID) &&
-    !RAZORPAY_PLAN_ID.includes('your_monthly_plan_id');
-
-  const handleSubscribe = async () => {
-    setCheckoutError('');
-    if (!user?.id) {
-      setCheckoutError('Please sign in first to start your subscription.');
-      return;
-    }
-    if (!isRazorpayConfigured) {
-      setCheckoutError(
-        'Set VITE_RAZORPAY_KEY_ID and VITE_RAZORPAY_PLAN_ID in .env to enable checkout.'
-      );
-      return;
-    }
-
-    setSubscribing(true);
-    try {
-      const response = await fetch('/api/razorpay/create-subscription', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          userId: user.id,
-          email: user.email || '',
-          planId: RAZORPAY_PLAN_ID,
-        }),
-      });
-
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) {
-        throw new Error(data?.error || 'Could not create Razorpay subscription.');
-      }
-
-      const subscriptionId = data?.subscription_id || data?.subscriptionId || data?.id;
-      if (!subscriptionId) {
-        throw new Error('Missing subscription ID from server.');
-      }
-
-      await loadRazorpayScript();
-
-      const rzp = new window.Razorpay({
-        key: RAZORPAY_KEY_ID,
-        subscription_id: subscriptionId,
-        name: 'Praise My Lord',
-        description: 'Pro Customization (₹99 + 18% GST/month = ₹116.82)',
-        prefill: {
-          email: user.email || '',
-        },
-        notes: {
-          user_id: user.id,
-        },
-        theme: {
-          color: '#c82b1d',
-        },
-        handler: async () => {
-          await onRefreshStatus();
-        },
-        modal: {
-          ondismiss: () => {
-            setSubscribing(false);
-          },
-        },
-      });
-
-      rzp.on('payment.failed', (resp) => {
-        setCheckoutError(
-          resp?.error?.description || 'Payment failed. Please try again.'
-        );
-        setSubscribing(false);
-      });
-
-      rzp.open();
-    } catch (err) {
-      setCheckoutError(err?.message || 'Unable to launch Razorpay Checkout.');
-    } finally {
-      setSubscribing(false);
-    }
+  const handlePay = () => {
+    window.open(RAZORPAY_PAYMENT_LINK, '_blank', 'noopener,noreferrer');
   };
 
   return (
@@ -152,7 +46,7 @@ export default function PaywallModal({
           <span className="font-normal text-[#7a6360]">(₹116.82 total)</span>
         </p>
 
-        <ul className="mt-4 space-y-2.5">
+        <ul className="mt-4 space-y-2">
           {PRO_FEATURES.map((feat) => (
             <li key={feat} className="flex items-center gap-2.5 text-sm text-[#3a2024]">
               <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[#c7923e]/18 text-[#9e6e1f]">
@@ -163,15 +57,16 @@ export default function PaywallModal({
           ))}
         </ul>
 
-        <p className="mt-4 rounded-2xl border border-[#2c1418]/8 bg-[#fcfaf7] px-3.5 py-2.5 text-center text-xs text-[#7a6360]">
-          Core Bible, Prayers &amp; default Sanctuary stay free forever.
-        </p>
-
-        {checkoutError && (
-          <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-center text-xs text-red-700">
-            {checkoutError}
+        <div className="mt-4 rounded-2xl border border-[#c7923e]/30 bg-[#fcf6eb] px-3.5 py-3 text-xs leading-relaxed text-[#4a3222]">
+          <p>
+            • Enter <strong>₹116.82</strong> on the payment page.
           </p>
-        )}
+          <p className="mt-1">
+            • Add your signed-in email{' '}
+            (<strong className="break-all">{user?.email || 'your email'}</strong>) in the
+            payment note/purpose so we can activate Pro on your account.
+          </p>
+        </div>
 
         {statusNotice && (
           <p className="mt-3 rounded-xl bg-[#fcf6eb] px-3 py-2 text-center text-xs text-[#5e3d14]">
@@ -179,19 +74,14 @@ export default function PaywallModal({
           </p>
         )}
 
-        <div className="mt-5 space-y-2.5">
+        <div className="mt-4 space-y-2.5">
           <button
             type="button"
-            onClick={handleSubscribe}
-            disabled={subscribing}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#c82b1d] py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(200,43,29,0.22)] transition active:scale-[0.98] disabled:opacity-60"
+            onClick={handlePay}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#c82b1d] py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(200,43,29,0.22)] transition active:scale-[0.98]"
           >
-            {subscribing ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <CreditCard className="h-4 w-4" />
-            )}
-            {subscribing ? 'Opening Checkout...' : 'Subscribe with Razorpay'}
+            <span>Pay ₹116.82 via Razorpay</span>
+            <ExternalLink className="h-4 w-4" />
           </button>
 
           <button
@@ -205,8 +95,12 @@ export default function PaywallModal({
           </button>
         </div>
 
+        <p className="mt-3 text-center text-[11px] text-[#8a7370]">
+          Core Bible, Prayers &amp; default Sanctuary stay free forever.
+        </p>
+
         {onOpenLegal && (
-          <div className="mt-4 flex items-center justify-center gap-2 text-[10px] text-[#8a7370]">
+          <div className="mt-3 flex items-center justify-center gap-2 text-[10px] text-[#8a7370]">
             <button
               type="button"
               onClick={() => onOpenLegal('privacy')}

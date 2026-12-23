@@ -7,6 +7,7 @@ import {
   Download,
   FileAudio,
   ImagePlus,
+  ListMusic,
   Lock,
   Music,
   Pause,
@@ -48,6 +49,9 @@ import AccountModal from './components/AccountModal';
 import EditNameModal from './components/EditNameModal';
 import LegalModal from './components/LegalModal';
 import WelcomeScreen from './components/WelcomeScreen';
+import UpdateModal from './components/UpdateModal';
+import ComingSoonModal from './components/ComingSoonModal';
+import { APP_VERSION, checkForAppUpdate } from './lib/appUpdate';
 
 function formatShortTime(totalSeconds) {
   const m = Math.floor(totalSeconds / 60);
@@ -66,10 +70,15 @@ function hexToRgba(hex, alpha) {
 
 export default function App() {
   const [activeView, setActiveView] = useState(null); // null | 'pray' | 'bible' | 'bookmarks' | 'timer'
-  const [activeModal, setActiveModal] = useState(null); // null | 'auth' | 'paywall' | 'account' | 'editName' | 'privacy' | 'terms'
+  const [activeModal, setActiveModal] = useState(null); // null | 'auth' | 'paywall' | 'account' | 'editName' | 'privacy' | 'terms' | 'songs'
   const [authReason, setAuthReason] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
   const [refreshingProfile, setRefreshingProfile] = useState(false);
+
+  // Self-update checker state (direct APK via GitHub Releases)
+  const [updateInfo, setUpdateInfo] = useState(null);
+  const [checkingUpdate, setCheckingUpdate] = useState(false);
+  const [updateNotice, setUpdateNotice] = useState('');
 
   // PWA install prompt (shown only on mobile browsers that support it)
   const [installPrompt, setInstallPrompt] = useState(null);
@@ -281,6 +290,39 @@ export default function App() {
     return () => {
       cancelled = true;
     };
+  }, []);
+
+  // Quietly check for a newer Android APK once on launch (only when online)
+  useEffect(() => {
+    let cancelled = false;
+    checkForAppUpdate().then((info) => {
+      if (!cancelled && info) {
+        setUpdateInfo(info);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const handleManualUpdateCheck = useCallback(async () => {
+    setCheckingUpdate(true);
+    setUpdateNotice('');
+    try {
+      const info = await checkForAppUpdate();
+      if (info) {
+        setActiveModal(null);
+        setUpdateInfo(info);
+      } else {
+        setUpdateNotice(
+          typeof navigator !== 'undefined' && navigator.onLine === false
+            ? 'Offline — try again when connected.'
+            : `You are up to date (v${APP_VERSION}).`
+        );
+      }
+    } finally {
+      setCheckingUpdate(false);
+    }
   }, []);
 
   // Capture Android/mobile PWA beforeinstallprompt event
@@ -790,6 +832,15 @@ export default function App() {
                 <span className="text-[11px] font-medium leading-tight">Edit Name</span>
               </button>
             </div>
+
+            <button
+              type="button"
+              onClick={() => setActiveModal('songs')}
+              className="glass-btn mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-2 text-xs font-medium text-[#2c1418]"
+            >
+              <ListMusic className="h-4 w-4 text-[#b8842d]" />
+              <span>Songs</span>
+            </button>
           </div>
 
           <div className="mt-2 flex items-center justify-center gap-2 text-[10px] tracking-wide text-[#8a7370]">
@@ -907,6 +958,9 @@ export default function App() {
           }
           onResetCustomizations={handleResetCustomizations}
           onSignOut={handleSignOut}
+          onCheckUpdates={handleManualUpdateCheck}
+          checkingUpdate={checkingUpdate}
+          updateNotice={updateNotice}
         />
       )}
 
@@ -924,6 +978,17 @@ export default function App() {
           type={activeModal}
           onClose={() => setActiveModal(null)}
           onSwitch={(next) => setActiveModal(next)}
+        />
+      )}
+
+      {activeModal === 'songs' && (
+        <ComingSoonModal onClose={() => setActiveModal(null)} />
+      )}
+
+      {updateInfo && (
+        <UpdateModal
+          updateInfo={updateInfo}
+          onLater={() => setUpdateInfo(null)}
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Crown,
+  Download,
   LogOut,
   RefreshCw,
   RotateCcw,
@@ -8,6 +9,7 @@ import {
   X,
 } from 'lucide-react';
 import { GLOW_PRESETS } from '../lib/supabase';
+import { APP_VERSION } from '../lib/appUpdate';
 
 export default function AccountModal({
   onClose,
@@ -21,6 +23,9 @@ export default function AccountModal({
   onSelectGlow,
   onResetCustomizations,
   onSignOut,
+  onCheckUpdates,
+  checkingUpdate,
+  updateNotice,
 }) {
   const expiryLabel = profile?.pro_expires_at
     ? new Date(profile.pro_expires_at).toLocaleDateString(undefined, {
@@ -136,6 +141,20 @@ export default function AccountModal({
 
           <button
             type="button"
+            onClick={onCheckUpdates}
+            disabled={checkingUpdate}
+            className="glass-btn flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-medium text-[#2c1418] disabled:opacity-60"
+          >
+            <Download className={`h-3.5 w-3.5 text-[#b8842d] ${checkingUpdate ? 'animate-pulse' : ''}`} />
+            {checkingUpdate ? 'Checking...' : 'Check for Updates'}
+          </button>
+
+          {updateNotice && (
+            <p className="text-center text-[11px] text-[#7a6360]">{updateNotice}</p>
+          )}
+
+          <button
+            type="button"
             onClick={onSignOut}
             className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[#2c1418]/10 bg-[#faf7f2] py-2.5 text-xs font-medium text-red-700 active:bg-red-50"
           >
@@ -143,6 +162,10 @@ export default function AccountModal({
             Sign Out
           </button>
         </div>
+
+        <p className="mt-4 text-center text-[10px] tracking-widest uppercase text-[#8a7370]">
+          v{APP_VERSION}
+        </p>
       </div>
     </div>
   );
