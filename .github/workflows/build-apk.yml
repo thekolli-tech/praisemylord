@@ -111,10 +111,13 @@ jobs:
           SHA256=$(sha256sum praise-my-lord.apk | awk '{print $1}')
           echo "APK SHA-256: ${SHA256}"
           echo "APK_SHA256=${SHA256}" >> "$GITHUB_ENV"
-          node -e "
+          APK_SHA256="${SHA256}" node -e "
             const fs = require('fs');
             const base = JSON.parse(fs.readFileSync('public/version.json', 'utf8'));
             const publicUrl = process.env.R2_PUBLIC_URL ? process.env.R2_PUBLIC_URL.replace(/\/$/, '') : '';
+            if (!process.env.APK_SHA256 || !/^[0-9a-f]{64}$/.test(process.env.APK_SHA256)) {
+              throw new Error('Missing or invalid APK_SHA256');
+            }
             base.sha256 = process.env.APK_SHA256;
             if (publicUrl) base.apkUrl = publicUrl + '/praise-my-lord.apk';
             fs.writeFileSync('release-version.json', JSON.stringify(base, null, 2) + '\n');
