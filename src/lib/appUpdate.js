@@ -7,7 +7,7 @@ export const APP_VERSION_CODE = 2;
 
 const REMOTE_VERSION_URL =
   import.meta.env.VITE_UPDATE_MANIFEST_URL ||
-  'https://raw.githubusercontent.com/thekolli-tech/praisemylord/main/public/version.json';
+  'https://pub-18074a8bd70f4fa4b7f6296056c25492.r2.dev/version.json';
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/thekolli-tech/praisemylord/releases/latest';
 
