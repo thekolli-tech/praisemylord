@@ -48,7 +48,7 @@ export default function BookmarksView({ onClose, bookmarks, onJumpToVerse, onRem
                   >
                     <button
                       type="button"
-                      onClick={() => onJumpToVerse(bm.book, bm.chapter, bm.verse)}
+                      onClick={() => onJumpToVerse(bm.book, bm.chapter, bm.verse, bm.bookId)}
                       className="min-w-0 flex-1 text-left"
                     >
                       <p className="text-xs font-semibold tracking-wide text-[#c82b1d]">

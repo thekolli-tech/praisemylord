@@ -6,6 +6,7 @@ export const APP_VERSION = '1.0.1';
 export const APP_VERSION_CODE = 2;
 
 const REMOTE_VERSION_URL =
+  import.meta.env.VITE_UPDATE_MANIFEST_URL ||
   'https://raw.githubusercontent.com/thekolli-tech/praisemylord/main/public/version.json';
 const GITHUB_LATEST_RELEASE_URL =
   'https://api.github.com/repos/thekolli-tech/praisemylord/releases/latest';
@@ -64,6 +65,7 @@ export async function checkForAppUpdate() {
           version: String(remote.version || ''),
           versionCode: remoteCode,
           apkUrl: remote.apkUrl,
+          sha256: typeof remote.sha256 === 'string' ? remote.sha256.trim() : '',
           notes: typeof remote.notes === 'string' ? remote.notes.trim() : '',
         };
       }
@@ -115,7 +117,7 @@ export async function checkForAppUpdate() {
  *
  * On web/PWA: opens the HTTPS APK URL in the system browser/downloader.
  */
-export async function downloadAndInstallUpdate(apkUrl, onProgress) {
+export async function downloadAndInstallUpdate(apkUrl, onProgress, expectedSha256 = '') {
   if (!apkUrl || !apkUrl.startsWith('https://')) {
     throw new Error('Invalid update link. HTTPS is required.');
   }
@@ -130,7 +132,7 @@ export async function downloadAndInstallUpdate(apkUrl, onProgress) {
   });
 
   try {
-    return await AppUpdater.downloadAndInstall({ apkUrl });
+    return await AppUpdater.downloadAndInstall({ apkUrl, expectedSha256 });
   } finally {
     await listener.remove().catch(() => {});
   }

@@ -16,12 +16,14 @@ import {
 } from 'lucide-react';
 import { FALLBACK_BIBLE } from './data/fallbackBible';
 import {
+  loadBibleLanguage,
   loadBookmarks,
   loadCachedProfile,
   loadFontSize,
   loadLastRead,
   loadRedLetter,
   loadShowHailMary,
+  saveBibleLanguage,
   saveBookmarks,
   saveCachedProfile,
   saveFontSize,
@@ -29,6 +31,8 @@ import {
   saveRedLetter,
   saveShowHailMary,
 } from './utils/storage';
+import { getBookCanonicalId, getLanguageConfig } from './data/bibleLanguages';
+import { loadBibleTranslation } from './lib/bibleStore';
 import { deleteMediaBlob, loadMediaBlob, saveMediaBlob } from './utils/mediaStore';
 import {
   DEFAULT_GLOW_COLOR,
@@ -51,6 +55,7 @@ import LegalModal from './components/LegalModal';
 import WelcomeScreen from './components/WelcomeScreen';
 import UpdateModal from './components/UpdateModal';
 import ComingSoonModal from './components/ComingSoonModal';
+import SubscriptionModal from './components/SubscriptionModal';
 import { APP_VERSION, checkForAppUpdate } from './lib/appUpdate';
 
 function formatShortTime(totalSeconds) {
@@ -94,9 +99,11 @@ export default function App() {
   const imageInputRef = useRef(null);
   const audioInputRef = useRef(null);
 
-  // Bible dataset (bundled /bible-kjv.json with built-in fallback)
+  // Multilingual Bible dataset (English free; 5 Indian languages Premium-gated)
+  const [bibleLanguage, setBibleLanguage] = useState(() => loadBibleLanguage());
   const [books, setBooks] = useState(FALLBACK_BIBLE);
   const [bibleSource, setBibleSource] = useState('fallback');
+  const [bibleError, setBibleError] = useState('');
   const [loadingBible, setLoadingBible] = useState(true);
 
   // Persisted reading state (always preserved even if Pro expires)
@@ -267,30 +274,57 @@ export default function App() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [displayAudio]);
 
-  // Load complete public-domain KJV Bible from /bible-kjv.json
+  // Load active Bible translation (English free; Premium languages strictly require proActive)
+  const effectiveBibleLanguage = useMemo(() => {
+    const cfg = getLanguageConfig(bibleLanguage);
+    if (cfg.isPremium && !proActive) return 'en';
+    return cfg.code;
+  }, [bibleLanguage, proActive]);
+
   useEffect(() => {
     let cancelled = false;
-    fetch('/bible-kjv.json')
-      .then((res) => {
-        if (!res.ok) throw new Error('HTTP error');
-        return res.json();
-      })
-      .then((data) => {
-        if (!cancelled && Array.isArray(data) && data.length >= 60) {
-          setBooks(data);
-          setBibleSource('full');
+    setLoadingBible(true);
+    setBibleError('');
+
+    loadBibleTranslation(effectiveBibleLanguage, { hasPremiumAccess: proActive })
+      .then(({ books: loadedBooks, source }) => {
+        if (!cancelled) {
+          setBooks(loadedBooks);
+          setBibleSource(source);
         }
       })
-      .catch(() => {
-        // Keep built-in FALLBACK_BIBLE seamlessly
+      .catch((err) => {
+        if (!cancelled) {
+          if (effectiveBibleLanguage === 'en') {
+            setBooks(FALLBACK_BIBLE);
+            setBibleSource('fallback');
+          } else {
+            setBibleError(err?.message || 'Unable to load translation.');
+          }
+        }
       })
       .finally(() => {
         if (!cancelled) setLoadingBible(false);
       });
+
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [effectiveBibleLanguage, proActive]);
+
+  const handleSelectBibleLanguage = useCallback(
+    (code) => {
+      const cfg = getLanguageConfig(code);
+      if (cfg.isPremium && !proActive) {
+        setStatusNotice('');
+        setActiveModal('paywall');
+        return;
+      }
+      setBibleLanguage(cfg.code);
+      saveBibleLanguage(cfg.code);
+    },
+    [proActive]
+  );
 
   // Quietly check for a newer Android APK once on launch (only when online)
   useEffect(() => {
@@ -508,15 +542,17 @@ export default function App() {
     bellRef.current.play().catch(() => {});
   }, []);
 
-  const handleNavigateBible = useCallback((book, chapter, verse = null) => {
-    const next = { book, chapter, verse: null };
+  const handleNavigateBible = useCallback((book, chapter, verse = null, bookId = null) => {
+    const resolvedId = bookId || getBookCanonicalId({ name: book });
+    const next = { book, bookId: resolvedId, chapter, verse: null };
     setLastRead(next);
     saveLastRead(next);
     setHighlightVerse(verse);
   }, []);
 
-  const handleJumpToBookmark = useCallback((book, chapter, verse) => {
-    const next = { book, chapter, verse: null };
+  const handleJumpToBookmark = useCallback((book, chapter, verse, bookId = null) => {
+    const resolvedId = bookId || getBookCanonicalId({ name: book });
+    const next = { book, bookId: resolvedId, chapter, verse: null };
     setLastRead(next);
     saveLastRead(next);
     setHighlightVerse(verse);
@@ -885,7 +921,16 @@ export default function App() {
           books={books}
           bibleSource={bibleSource}
           loadingBible={loadingBible}
+          bibleError={bibleError}
+          languageCode={effectiveBibleLanguage}
+          onSelectLanguage={handleSelectBibleLanguage}
+          hasPremiumAccess={proActive}
+          onOpenPaywall={() => {
+            setStatusNotice('');
+            setActiveModal('paywall');
+          }}
           currentBook={lastRead.book}
+          currentBookId={lastRead.bookId}
           currentChapter={lastRead.chapter}
           highlightVerse={highlightVerse}
           onNavigate={handleNavigateBible}
@@ -949,6 +994,7 @@ export default function App() {
             setStatusNotice('');
             setActiveModal('paywall');
           }}
+          onOpenSubscription={() => setActiveModal('subscription')}
           glowColor={displayGlow}
           onSelectGlow={(hex) =>
             handleSaveCustomization({
@@ -978,6 +1024,19 @@ export default function App() {
           type={activeModal}
           onClose={() => setActiveModal(null)}
           onSwitch={(next) => setActiveModal(next)}
+        />
+      )}
+
+      {activeModal === 'subscription' && user && (
+        <SubscriptionModal
+          onClose={() => setActiveModal(null)}
+          user={user}
+          proActive={proActive}
+          onOpenPaywall={() => {
+            setStatusNotice('');
+            setActiveModal('paywall');
+          }}
+          onRefreshProfile={handleRefreshSubscription}
         />
       )}
 

@@ -19,20 +19,24 @@ export default function UpdateModal({ updateInfo, onLater }) {
     setIndeterminate(false);
 
     try {
-      const result = await downloadAndInstallUpdate(updateInfo.apkUrl, (evt) => {
-        if (typeof evt?.progress === 'number' && evt.progress >= 0) {
-          setIndeterminate(false);
-          setProgress(evt.progress);
-          setStatusMessage(
-            evt.progress >= 100
-              ? 'Verifying APK...'
-              : `Downloading update... ${evt.progress}%`
-          );
-        } else {
-          setIndeterminate(true);
-          setStatusMessage('Downloading update...');
-        }
-      });
+      const result = await downloadAndInstallUpdate(
+        updateInfo.apkUrl,
+        (evt) => {
+          if (typeof evt?.progress === 'number' && evt.progress >= 0) {
+            setIndeterminate(false);
+            setProgress(evt.progress);
+            setStatusMessage(
+              evt.progress >= 100
+                ? 'Verifying APK...'
+                : `Downloading update... ${evt.progress}%`
+            );
+          } else {
+            setIndeterminate(true);
+            setStatusMessage('Downloading update...');
+          }
+        },
+        updateInfo.sha256 || ''
+      );
 
       if (result?.status === 'permission_required') {
         setStatusMessage(

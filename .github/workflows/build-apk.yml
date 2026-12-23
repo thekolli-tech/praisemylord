@@ -40,6 +40,7 @@ jobs:
           VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
           VITE_SUPABASE_ANON_KEY: ${{ secrets.VITE_SUPABASE_ANON_KEY }}
           VITE_RAZORPAY_PAYMENT_LINK: ${{ secrets.VITE_RAZORPAY_PAYMENT_LINK }}
+          VITE_UPDATE_MANIFEST_URL: ${{ secrets.VITE_UPDATE_MANIFEST_URL }}
         run: |
           : > .env
           if [ -n "${VITE_SUPABASE_URL}" ]; then
@@ -50,6 +51,9 @@ jobs:
           fi
           if [ -n "${VITE_RAZORPAY_PAYMENT_LINK}" ]; then
             printf 'VITE_RAZORPAY_PAYMENT_LINK=%s\n' "${VITE_RAZORPAY_PAYMENT_LINK}" >> .env
+          fi
+          if [ -n "${VITE_UPDATE_MANIFEST_URL}" ]; then
+            printf 'VITE_UPDATE_MANIFEST_URL=%s\n' "${VITE_UPDATE_MANIFEST_URL}" >> .env
           fi
           echo "Created .env with $(wc -l < .env) configured variable(s)."
 
@@ -70,13 +74,47 @@ jobs:
           name: praise-my-lord-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
 
-      - name: Rename APK for GitHub Release
-        if: startsWith(github.ref, 'refs/tags/v')
-        run: cp android/app/build/outputs/apk/debug/app-debug.apk praise-my-lord.apk
+      - name: Calculate APK SHA-256 and generate release manifest
+        run: |
+          cp android/app/build/outputs/apk/debug/app-debug.apk praise-my-lord.apk
+          SHA256=$(sha256sum praise-my-lord.apk | awk '{print $1}')
+          echo "APK SHA-256: ${SHA256}"
+          echo "APK_SHA256=${SHA256}" >> "$GITHUB_ENV"
+          node -e "
+            const fs = require('fs');
+            const base = JSON.parse(fs.readFileSync('public/version.json', 'utf8'));
+            const publicUrl = process.env.R2_PUBLIC_URL ? process.env.R2_PUBLIC_URL.replace(/\/$/, '') : '';
+            base.sha256 = process.env.APK_SHA256;
+            if (publicUrl) base.apkUrl = publicUrl + '/praise-my-lord.apk';
+            fs.writeFileSync('release-version.json', JSON.stringify(base, null, 2) + '\n');
+          "
+        env:
+          R2_PUBLIC_URL: ${{ secrets.R2_PUBLIC_URL }}
+
+      - name: Publish APK and manifest to Cloudflare R2 (when configured)
+        if: ${{ secrets.R2_ACCOUNT_ID != '' && secrets.R2_ACCESS_KEY_ID != '' && secrets.R2_SECRET_ACCESS_KEY != '' && secrets.R2_BUCKET != '' }}
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          R2_ENDPOINT: https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com
+          R2_BUCKET: ${{ secrets.R2_BUCKET }}
+        run: |
+          # Upload APK FIRST so version.json is never published before the APK succeeds
+          aws s3 cp praise-my-lord.apk "s3://${R2_BUCKET}/praise-my-lord.apk" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "application/vnd.android.package-archive" \
+            --cache-control "no-cache"
+          aws s3 cp release-version.json "s3://${R2_BUCKET}/version.json" \
+            --endpoint-url "${R2_ENDPOINT}" \
+            --content-type "application/json" \
+            --cache-control "no-cache"
 
       - name: Create GitHub Release and attach APK
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: praise-my-lord.apk
+          files: |
+            praise-my-lord.apk
+            release-version.json
           generate_release_notes: true

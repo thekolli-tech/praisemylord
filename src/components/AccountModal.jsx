@@ -19,6 +19,7 @@ export default function AccountModal({
   refreshing,
   onRefreshStatus,
   onOpenPaywall,
+  onOpenSubscription,
   glowColor,
   onSelectGlow,
   onResetCustomizations,
@@ -117,6 +118,15 @@ export default function AccountModal({
               Upgrade Pro
             </button>
           )}
+
+          <button
+            type="button"
+            onClick={onOpenSubscription}
+            className="glass-btn flex w-full items-center justify-center gap-2 rounded-2xl py-2.5 text-xs font-medium text-[#2c1418]"
+          >
+            <Crown className="h-3.5 w-3.5 text-[#b8842d]" />
+            Manage Subscription
+          </button>
 
           <button
             type="button"

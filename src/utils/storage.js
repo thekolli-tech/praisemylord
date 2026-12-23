@@ -5,6 +5,7 @@ const KEYS = {
   redLetter: 'pml_red_letter_v1',
   showHailMary: 'pml_show_hail_mary_v1',
   cachedProfile: 'pml_cached_profile_v1',
+  bibleLanguage: 'pml_bible_lang_v1',
 };
 
 function safeRead(key, fallback) {
@@ -80,4 +81,13 @@ export function saveCachedProfile(profile) {
     return;
   }
   safeWrite(KEYS.cachedProfile, profile);
+}
+
+export function loadBibleLanguage() {
+  const code = safeRead(KEYS.bibleLanguage, 'en');
+  return typeof code === 'string' ? code : 'en';
+}
+
+export function saveBibleLanguage(code) {
+  safeWrite(KEYS.bibleLanguage, code || 'en');
 }

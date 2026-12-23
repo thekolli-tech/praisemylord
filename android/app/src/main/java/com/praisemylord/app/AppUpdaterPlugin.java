@@ -18,10 +18,12 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 
 import java.io.BufferedInputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.security.MessageDigest;
 
 @CapacitorPlugin(name = "AppUpdater")
 public class AppUpdaterPlugin extends Plugin {
@@ -33,6 +35,7 @@ public class AppUpdaterPlugin extends Plugin {
     @PluginMethod
     public void downloadAndInstall(PluginCall call) {
         String apkUrl = call.getString("apkUrl");
+        String expectedSha256 = call.getString("expectedSha256");
         if (apkUrl == null || !apkUrl.startsWith("https://")) {
             call.reject("Invalid update URL. HTTPS is required.");
             return;
@@ -120,6 +123,17 @@ public class AppUpdaterPlugin extends Plugin {
                     out.flush();
                 }
 
+                // Optional SHA-256 checksum verification from signed/published manifest
+                if (expectedSha256 != null && !expectedSha256.trim().isEmpty()) {
+                    String actualSha = computeSha256(apkFile);
+                    if (!expectedSha256.trim().equalsIgnoreCase(actualSha)) {
+                        //noinspection ResultOfMethodCallIgnored
+                        apkFile.delete();
+                        call.reject("APK checksum mismatch. Download may be corrupted or tampered with.");
+                        return;
+                    }
+                }
+
                 // Verify APK integrity, package ID, and versionCode before installing
                 String validationError = verifyApk(context, apkFile);
                 if (validationError != null) {
@@ -202,6 +216,22 @@ public class AppUpdaterPlugin extends Plugin {
         }
 
         return null;
+    }
+
+    private String computeSha256(File file) throws Exception {
+        MessageDigest digest = MessageDigest.getInstance("SHA-256");
+        try (InputStream fis = new BufferedInputStream(new FileInputStream(file))) {
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = fis.read(buf)) > 0) {
+                digest.update(buf, 0, n);
+            }
+        }
+        StringBuilder sb = new StringBuilder();
+        for (byte b : digest.digest()) {
+            sb.append(String.format("%02x", b));
+        }
+        return sb.toString();
     }
 
     private long getLongVersionCode(PackageInfo info) {

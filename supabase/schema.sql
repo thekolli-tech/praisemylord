@@ -1,5 +1,7 @@
--- Run this SQL in your Supabase SQL Editor to set up the profiles table for Praise My Lord.
+-- Praise My Lord — Complete Supabase Schema (Profiles + Subscriptions + Webhooks)
+-- Run in your Supabase SQL Editor.
 
+-- 1. User profiles (existing Free/Pro fields + customization)
 create table if not exists public.profiles (
   id uuid primary key references auth.users (id) on delete cascade,
   email text,
@@ -12,26 +14,23 @@ create table if not exists public.profiles (
 
 alter table public.profiles enable row level security;
 
--- Users can read their own profile
+drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
-  on public.profiles
-  for select
+  on public.profiles for select
   using (auth.uid() = id);
 
--- Users can insert their own profile row on first sign-in (always free by default)
+drop policy if exists "Users can insert own profile" on public.profiles;
 create policy "Users can insert own profile"
-  on public.profiles
-  for insert
+  on public.profiles for insert
   with check (auth.uid() = id and is_pro = false);
 
--- Users can update ONLY their customization fields (never is_pro or pro_expires_at!)
+drop policy if exists "Users can update own customization" on public.profiles;
 create policy "Users can update own customization"
-  on public.profiles
-  for update
+  on public.profiles for update
   using (auth.uid() = id)
   with check (auth.uid() = id);
 
--- Optional trigger to prevent clients from self-upgrading is_pro or pro_expires_at
+-- Prevent clients from modifying subscription entitlement fields directly
 create or replace function public.protect_subscription_fields()
 returns trigger
 language plpgsql
@@ -53,7 +52,6 @@ create trigger tr_protect_subscription_fields
   for each row
   execute function public.protect_subscription_fields();
 
--- Automatically create a free profile when a new user signs up
 create or replace function public.handle_new_user()
 returns trigger
 language plpgsql
@@ -73,3 +71,68 @@ create trigger on_auth_user_created
   after insert on auth.users
   for each row
   execute function public.handle_new_user();
+
+-- 2. Subscriptions table (managed strictly by backend Edge Functions / service role)
+create table if not exists public.subscriptions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  razorpay_subscription_id text unique,
+  razorpay_plan_id text,
+  billing_cycle text not null default 'monthly' check (billing_cycle in ('monthly', 'annual')),
+  status text not null default 'free' check (
+    status in ('free', 'pending', 'active', 'payment_failed', 'expired', 'cancelled')
+  ),
+  autopay_status text not null default 'not_authorized',
+  amount_paise integer,
+  currency text not null default 'INR',
+  current_start timestamptz,
+  current_end timestamptz,
+  next_billing_at timestamptz,
+  cancel_at_cycle_end boolean not null default false,
+  cancelled_at timestamptz,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_subscriptions_user_id on public.subscriptions (user_id);
+
+alter table public.subscriptions enable row level security;
+
+drop policy if exists "Users can view own subscriptions" on public.subscriptions;
+create policy "Users can view own subscriptions"
+  on public.subscriptions for select
+  using (auth.uid() = user_id);
+-- No INSERT/UPDATE/DELETE policies for authenticated/anon: service_role only!
+
+-- 3. Payment transaction history (service_role writes only)
+create table if not exists public.payment_transactions (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users (id) on delete cascade,
+  subscription_id uuid references public.subscriptions (id) on delete set null,
+  razorpay_payment_id text unique,
+  amount_paise integer,
+  currency text not null default 'INR',
+  status text not null,
+  paid_at timestamptz,
+  raw_event jsonb,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_payment_tx_user_id on public.payment_transactions (user_id);
+
+alter table public.payment_transactions enable row level security;
+
+drop policy if exists "Users can view own payment history" on public.payment_transactions;
+create policy "Users can view own payment history"
+  on public.payment_transactions for select
+  using (auth.uid() = user_id);
+
+-- 4. Webhook idempotency table (prevents duplicate webhook processing)
+create table if not exists public.webhook_events (
+  event_id text primary key,
+  event_type text not null,
+  processed_at timestamptz not null default now()
+);
+
+alter table public.webhook_events enable row level security;
+-- No policies for anon/authenticated: service_role only!
