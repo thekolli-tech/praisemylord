@@ -1,8 +1,57 @@
-import React from 'react';
-import { Download, X } from 'lucide-react';
+import React, { useState } from 'react';
+import { AlertCircle, Download, Loader2, ShieldCheck, X } from 'lucide-react';
+import { downloadAndInstallUpdate } from '../lib/appUpdate';
 
 export default function UpdateModal({ updateInfo, onLater }) {
+  const [downloading, setDownloading] = useState(false);
+  const [progress, setProgress] = useState(0);
+  const [indeterminate, setIndeterminate] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
+  const [errorMessage, setErrorMessage] = useState('');
+
   if (!updateInfo) return null;
+
+  const handleUpdateNow = async () => {
+    setErrorMessage('');
+    setStatusMessage('Downloading update...');
+    setDownloading(true);
+    setProgress(0);
+    setIndeterminate(false);
+
+    try {
+      const result = await downloadAndInstallUpdate(updateInfo.apkUrl, (evt) => {
+        if (typeof evt?.progress === 'number' && evt.progress >= 0) {
+          setIndeterminate(false);
+          setProgress(evt.progress);
+          setStatusMessage(
+            evt.progress >= 100
+              ? 'Verifying APK...'
+              : `Downloading update... ${evt.progress}%`
+          );
+        } else {
+          setIndeterminate(true);
+          setStatusMessage('Downloading update...');
+        }
+      });
+
+      if (result?.status === 'permission_required') {
+        setStatusMessage(
+          'Allow "Install unknown apps" in Settings, then tap Update Now again.'
+        );
+      } else if (result?.status === 'installer_launched') {
+        setStatusMessage('Installer opened. Confirm to complete the update.');
+      } else {
+        onLater();
+      }
+    } catch (err) {
+      setStatusMessage('');
+      setErrorMessage(
+        err?.message || 'Could not download the update. Please check your connection and try again.'
+      );
+    } finally {
+      setDownloading(false);
+    }
+  };
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2c1418]/28 p-4 backdrop-blur-sm sm:items-center">
@@ -10,7 +59,8 @@ export default function UpdateModal({ updateInfo, onLater }) {
         <button
           type="button"
           onClick={onLater}
-          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#2c1418]/5 text-[#6b5350] active:bg-[#2c1418]/10"
+          disabled={downloading}
+          className="absolute right-4 top-4 flex h-9 w-9 items-center justify-center rounded-full bg-[#2c1418]/5 text-[#6b5350] active:bg-[#2c1418]/10 disabled:opacity-40"
           aria-label="Later"
         >
           <X className="h-4 w-4" />
@@ -33,26 +83,65 @@ export default function UpdateModal({ updateInfo, onLater }) {
           </p>
         )}
 
+        {/* Download Progress */}
+        {downloading && (
+          <div className="mt-4">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-[#2c1418]/10">
+              <div
+                className={`h-full rounded-full bg-[#c82b1d] transition-all duration-200 ${
+                  indeterminate ? 'w-1/2 animate-pulse' : ''
+                }`}
+                style={indeterminate ? undefined : { width: `${progress}%` }}
+              />
+            </div>
+            <p className="mt-1.5 text-center text-[11px] font-medium text-[#6b5350]">
+              {statusMessage}
+            </p>
+          </div>
+        )}
+
+        {!downloading && statusMessage && (
+          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-[#c7923e]/30 bg-[#fcf6eb] px-3.5 py-2.5 text-xs text-[#5e3d14]">
+            <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-[#b8842d]" />
+            <span>{statusMessage}</span>
+          </div>
+        )}
+
+        {errorMessage && (
+          <div className="mt-4 flex items-start gap-2 rounded-2xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs text-red-700">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
         <div className="mt-5 space-y-2.5">
-          <a
-            href={updateInfo.apkUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            onClick={onLater}
-            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#c82b1d] py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(200,43,29,0.22)] transition active:scale-[0.98]"
+          <button
+            type="button"
+            onClick={handleUpdateNow}
+            disabled={downloading}
+            className="flex w-full items-center justify-center gap-2 rounded-2xl bg-[#c82b1d] py-3.5 text-sm font-semibold text-white shadow-[0_6px_20px_rgba(200,43,29,0.22)] transition active:scale-[0.98] disabled:opacity-70"
           >
-            <Download className="h-4 w-4" />
-            Download Update
-          </a>
+            {downloading ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Download className="h-4 w-4" />
+            )}
+            <span>{downloading ? 'Downloading...' : 'Update Now'}</span>
+          </button>
 
           <button
             type="button"
             onClick={onLater}
-            className="glass-btn flex w-full items-center justify-center rounded-2xl py-3 text-xs font-medium text-[#2c1418]"
+            disabled={downloading}
+            className="glass-btn flex w-full items-center justify-center rounded-2xl py-3 text-xs font-medium text-[#2c1418] disabled:opacity-50"
           >
             Later
           </button>
         </div>
+
+        <p className="mt-3 text-center text-[10px] text-[#8a7370]">
+          Updates safely over HTTPS · Your bookmarks and data stay intact
+        </p>
       </div>
     </div>
   );
