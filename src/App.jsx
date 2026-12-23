@@ -58,7 +58,7 @@ import EditNameModal from './components/EditNameModal';
 import LegalModal from './components/LegalModal';
 import WelcomeScreen from './components/WelcomeScreen';
 import UpdateModal from './components/UpdateModal';
-import ComingSoonModal from './components/ComingSoonModal';
+import MusicView from './components/MusicView';
 import SubscriptionModal from './components/SubscriptionModal';
 import BibleAudioView from './components/BibleAudioView';
 import { APP_VERSION, checkForAppUpdate } from './lib/appUpdate';
@@ -1153,7 +1153,15 @@ export default function App() {
       )}
 
       {activeModal === 'songs' && (
-        <ComingSoonModal onClose={() => setActiveModal(null)} />
+        <MusicView
+          onClose={() => setActiveModal(null)}
+          user={user}
+          proActive={proActive}
+          onOpenPaywall={() => {
+            setStatusNotice('');
+            setActiveModal('paywall');
+          }}
+        />
       )}
 
       {updateInfo && (
