@@ -1,6 +1,8 @@
 // Supabase Edge Function: get-bible-audio
-// Enforces server-side Premium entitlement for Telugu, Kannada, Tamil, Malayalam, and Hindi
-// Bible audio recordings while keeping English permanently free.
+// Enforces server-side Premium entitlement BEFORE checking audio storage URL:
+//   - English ('en') stays free permanently.
+//   - Telugu, Kannada, Tamil, Malayalam, Hindi return 401 (no JWT) or 403 (non-Pro / expired)
+//     and 503 only when BIBLE_AUDIO_STORAGE_URL is not yet configured.
 
 import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 
@@ -18,15 +20,8 @@ Deno.serve(async (req) => {
 
   try {
     const { langCode = 'en', bookId = 'GEN', chapter = 1 } = await req.json().catch(() => ({}));
-    const baseUrl = (Deno.env.get('BIBLE_AUDIO_STORAGE_URL') || '').replace(/\/$/, '');
 
-    if (!baseUrl) {
-      return new Response(
-        JSON.stringify({ error: 'Audio storage URL is not configured on the server.' }),
-        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
-      );
-    }
-
+    // 1. Check auth & entitlement FIRST for Premium languages
     if (PREMIUM_LANGS.has(langCode)) {
       const authHeader = req.headers.get('Authorization');
       if (!authHeader) {
@@ -69,6 +64,15 @@ Deno.serve(async (req) => {
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
         });
       }
+    }
+
+    // 2. Resolve hosted audio storage URL
+    const baseUrl = (Deno.env.get('BIBLE_AUDIO_STORAGE_URL') || '').replace(/\/$/, '');
+    if (!baseUrl) {
+      return new Response(
+        JSON.stringify({ error: 'Audio storage URL is not configured on the server.' }),
+        { status: 503, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
+      );
     }
 
     const url = `${baseUrl}/${langCode}/${String(bookId).toUpperCase()}/${Number(chapter)}.mp3`;
