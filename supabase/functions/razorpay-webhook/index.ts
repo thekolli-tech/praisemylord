@@ -17,7 +17,12 @@ async function verifySignature(bodyText: string, signature: string, secret: stri
   const computed = Array.from(new Uint8Array(sigBuf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
-  return computed === signature;
+  if (computed.length !== signature.length) return false;
+  let diff = 0;
+  for (let i = 0; i < computed.length; i++) {
+    diff |= computed.charCodeAt(i) ^ signature.charCodeAt(i);
+  }
+  return diff === 0;
 }
 
 Deno.serve(async (req) => {
