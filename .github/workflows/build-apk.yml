@@ -62,21 +62,38 @@ jobs:
           npm run build
           npx cap sync android
 
-      - name: Build debug APK with Gradle
+      - name: Build APK with Gradle (signed release when secrets set, debug otherwise)
         working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug
+          if [ -n "${ANDROID_KEYSTORE_BASE64}" ] && [ -n "${ANDROID_KEYSTORE_PASSWORD}" ] && [ -n "${ANDROID_KEY_ALIAS}" ] && [ -n "${ANDROID_KEY_PASSWORD}" ]; then
+            echo "Building signed release APK..."
+            echo "${ANDROID_KEYSTORE_BASE64}" | base64 --decode > release.keystore
+            export ANDROID_KEYSTORE_PATH="$(pwd)/release.keystore"
+            ./gradlew assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../praise-my-lord.apk
+            rm -f release.keystore
+            echo "APK_PATH=praise-my-lord.apk" >> "$GITHUB_ENV"
+          else
+            echo "Release signing secrets not set — building debug APK..."
+            ./gradlew assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../praise-my-lord.apk
+            echo "APK_PATH=android/app/build/outputs/apk/debug/app-debug.apk" >> "$GITHUB_ENV"
+          fi
 
-      - name: Upload debug APK artifact
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
           name: praise-my-lord-debug-apk
-          path: android/app/build/outputs/apk/debug/app-debug.apk
+          path: ${{ env.APK_PATH }}
 
       - name: Calculate APK SHA-256 and generate release manifest
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk praise-my-lord.apk
           SHA256=$(sha256sum praise-my-lord.apk | awk '{print $1}')
           echo "APK SHA-256: ${SHA256}"
           echo "APK_SHA256=${SHA256}" >> "$GITHUB_ENV"
