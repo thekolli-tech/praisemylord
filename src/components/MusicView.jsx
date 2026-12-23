@@ -2,9 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronLeft,
   Clock,
+  FileText,
   Heart,
   ListMusic,
   Lock,
+  Mic,
   Music,
   Pause,
   Play,
@@ -14,6 +16,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  X,
 } from 'lucide-react';
 import {
   isMusicLanguagePremium,
@@ -51,6 +54,7 @@ export default function MusicView({ onClose, user, proActive, onOpenPaywall }) {
   const [duration, setDuration] = useState(0);
   const [repeat, setRepeat] = useState(false);
   const [shuffle, setShuffle] = useState(false);
+  const [lyricsTrack, setLyricsTrack] = useState(null);
 
   useEffect(() => {
     let active = true;
@@ -424,10 +428,31 @@ export default function MusicView({ onClose, user, proActive, onOpenPaywall }) {
                       <p className="truncate text-sm font-medium text-[#2c1418]">
                         {track.title}
                       </p>
-                      <p className="truncate text-[11px] text-[#8a7370]">
-                        {track.artist} · {track.license_type}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-[11px] text-[#8a7370]">
+                        <span className="truncate">{track.artist}</span>
+                        <span
+                          className={`inline-flex items-center gap-0.5 rounded-full px-1.5 py-0.5 text-[9px] font-semibold ${
+                            track.has_vocals
+                              ? 'bg-emerald-50 text-emerald-700'
+                              : 'bg-[#faf7f2] text-[#7a6360]'
+                          }`}
+                        >
+                          {track.has_vocals && <Mic className="h-2.5 w-2.5" />}
+                          {track.has_vocals ? 'Vocals' : 'Instrumental'}
+                        </span>
+                      </div>
                     </div>
+                    {track.lyrics && (
+                      <button
+                        type="button"
+                        onClick={() => setLyricsTrack(track)}
+                        className="flex shrink-0 items-center gap-1 rounded-full border border-[#2c1418]/10 bg-white px-2.5 py-1 text-[10px] font-medium text-[#5e4644] active:bg-[#faf7f2]"
+                        aria-label={`Lyrics for ${track.title}`}
+                      >
+                        <FileText className="h-3 w-3 text-[#b8842d]" />
+                        <span>Lyrics</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => toggleFavorite(track.id)}
@@ -503,13 +528,23 @@ export default function MusicView({ onClose, user, proActive, onOpenPaywall }) {
         {currentTrack && (
           <div className="absolute inset-x-0 bottom-0 border-t border-[#2c1418]/10 bg-white/95 px-4 py-3 backdrop-blur-xl">
             <div className="mb-2 flex items-center justify-between gap-3">
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1">
                 <p className="truncate text-xs font-semibold text-[#2c1418]">
                   {currentTrack.title}
                 </p>
                 <p className="truncate text-[10px] text-[#8a7370]">{currentTrack.artist}</p>
               </div>
               <div className="flex items-center gap-1.5">
+                {currentTrack.lyrics && (
+                  <button
+                    type="button"
+                    onClick={() => setLyricsTrack(currentTrack)}
+                    className="rounded-full border border-[#2c1418]/10 px-2 py-1 text-[10px] font-medium text-[#7d5717]"
+                    aria-label="Open lyrics"
+                  >
+                    Lyrics
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => setShuffle((s) => !s)}
@@ -567,6 +602,49 @@ export default function MusicView({ onClose, user, proActive, onOpenPaywall }) {
                 className="h-1 flex-1 accent-[#c82b1d]"
               />
               <span>{formatTime(duration)}</span>
+            </div>
+          </div>
+        )}
+        {/* Lyrics Overlay */}
+        {lyricsTrack && (
+          <div
+            className="absolute inset-0 z-20 flex flex-col bg-white"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`Lyrics for ${lyricsTrack.title}`}
+          >
+            <header
+              className="flex items-center justify-between border-b border-[#2c1418]/8 px-4 pb-3 md:pt-5"
+              style={{ paddingTop: 'calc(var(--safe-top) + 0.75rem)' }}
+            >
+              <div className="min-w-0 pr-3">
+                <h3 className="truncate font-sacred text-lg text-[#2c1418]">
+                  {lyricsTrack.title}
+                </h3>
+                <p className="truncate text-[11px] text-[#8a7370]">
+                  {lyricsTrack.artist} · {lyricsTrack.has_vocals ? 'Vocals' : 'Instrumental'} ·{' '}
+                  {lyricsTrack.license_type}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setLyricsTrack(null)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#2c1418]/5 text-[#6b5350]"
+                aria-label="Close lyrics"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </header>
+            <div
+              className="quiet-scroll flex-1 overflow-y-auto px-6 py-6"
+              style={{ paddingBottom: 'calc(var(--safe-bottom) + 2rem)' }}
+            >
+              <p className="whitespace-pre-line font-sacred text-lg leading-relaxed text-[#2c1418]">
+                {lyricsTrack.lyrics}
+              </p>
+              <p className="mt-6 text-[11px] text-[#8a7370]">
+                Source: {lyricsTrack.license_source} ({lyricsTrack.license_type})
+              </p>
             </div>
           </div>
         )}
