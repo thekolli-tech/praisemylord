@@ -22,7 +22,7 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Deep link callback for Supabase Google OAuth -->
+            <!-- Deep link callbacks for Supabase Google OAuth & Email Verification -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
@@ -30,6 +30,15 @@
                 <data
                     android:scheme="com.praisemylord.app"
                     android:host="login-callback" />
+            </intent-filter>
+
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="com.praisemylord.app"
+                    android:host="verify-email" />
             </intent-filter>
 
         </activity>

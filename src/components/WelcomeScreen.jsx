@@ -3,6 +3,7 @@ import { CheckCircle2, Loader2, Mail, Monitor, Moon, Sun } from 'lucide-react';
 import {
   classifyAuthError,
   getAuthRedirectUrl,
+  getEmailVerifyRedirectUrl,
   isSupabaseConfigured,
   supabase,
 } from '../lib/supabase';
@@ -50,7 +51,7 @@ export default function WelcomeScreen({ onOpenLegal, verifyState, onClearVerify 
         const { error: err } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: getAuthRedirectUrl() },
+          options: { emailRedirectTo: getEmailVerifyRedirectUrl() },
         });
         if (err) throw err;
         setPendingEmail(email.trim());
@@ -77,7 +78,7 @@ export default function WelcomeScreen({ onOpenLegal, verifyState, onClearVerify 
       const { error: err } = await supabase.auth.resend({
         type: 'signup',
         email: pendingEmail,
-        options: { emailRedirectTo: getAuthRedirectUrl() },
+        options: { emailRedirectTo: getEmailVerifyRedirectUrl() },
       });
       if (err) throw err;
       setMessage('A fresh verification email has been sent.');

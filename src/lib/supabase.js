@@ -9,8 +9,9 @@ export const RAZORPAY_PAYMENT_LINK =
   import.meta.env.VITE_RAZORPAY_PAYMENT_LINK ||
   'https://razorpay.me/@genemaxitsolutionprivatelimit';
 
-// Native Android/iOS deep-link callback registered in AndroidManifest.xml
+// Native Android/iOS deep-link callbacks registered in AndroidManifest.xml
 export const NATIVE_AUTH_REDIRECT_URL = 'com.praisemylord.app://login-callback';
+export const NATIVE_EMAIL_VERIFY_URL = 'com.praisemylord.app://verify-email';
 
 export function isNativeApp() {
   try {
@@ -25,6 +26,13 @@ export function getAuthRedirectUrl() {
     return NATIVE_AUTH_REDIRECT_URL;
   }
   return typeof window !== 'undefined' ? window.location.origin : NATIVE_AUTH_REDIRECT_URL;
+}
+
+export function getEmailVerifyRedirectUrl() {
+  if (isNativeApp()) {
+    return NATIVE_EMAIL_VERIFY_URL;
+  }
+  return typeof window !== 'undefined' ? window.location.origin : NATIVE_EMAIL_VERIFY_URL;
 }
 
 export const isSupabaseConfigured = Boolean(
@@ -116,13 +124,23 @@ export function initNativeAuthListener(onSessionReady, onVerificationResult) {
         return;
       }
 
-      if (!url.startsWith(NATIVE_AUTH_REDIRECT_URL)) return;
+      const isKnownCallback =
+        url.startsWith(NATIVE_AUTH_REDIRECT_URL) ||
+        url.startsWith(NATIVE_EMAIL_VERIFY_URL);
+      if (!isKnownCallback) return;
 
       // 2. PKCE code exchange
       if (code) {
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
-        if (!error && data?.session && onSessionReady) {
-          onSessionReady(data.session);
+        if (error) {
+          if (url.startsWith(NATIVE_EMAIL_VERIFY_URL)) {
+            onVerificationResult?.({ ok: false, error: classifyAuthError(error) });
+          }
+        } else if (data?.session) {
+          if (url.startsWith(NATIVE_EMAIL_VERIFY_URL)) {
+            onVerificationResult?.({ ok: true, session: data.session });
+          }
+          if (onSessionReady) onSessionReady(data.session);
         }
         return;
       }
