@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   CheckCircle2,
   ChevronLeft,
@@ -11,6 +12,7 @@ import {
   Play,
   RotateCcw,
   RotateCw,
+  Settings,
   SkipBack,
   SkipForward,
   X,
@@ -22,6 +24,10 @@ import {
   getLanguageConfig,
 } from '../data/bibleLanguages';
 import { loadBibleTranslation } from '../lib/bibleStore';
+
+const NativeBibleAudio = registerPlugin('BibleAudio');
+const IS_NATIVE_ANDROID =
+  Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
 
 const PROGRESS_KEY = 'pml_bible_audio_progress_v1';
 const SPEEDS = [0.5, 0.75, 1, 1.25, 1.5, 2];
@@ -93,6 +99,7 @@ export default function BibleAudioView({
   const [streamTime, setStreamTime] = useState(0);
   const [streamDuration, setStreamDuration] = useState(0);
   const [statusNote, setStatusNote] = useState('');
+  const [voiceMissing, setVoiceMissing] = useState(false);
 
   const audioRef = useRef(null);
   const playingRef = useRef(false);
@@ -159,16 +166,78 @@ export default function BibleAudioView({
     };
   }, [langCode, proActive]);
 
-  // Stop speech/audio on unmount
+  // Stop speech/audio on unmount (leave native service running only if user minimizes app, stop when leaving screen)
   useEffect(() => {
+    let listener = null;
+    if (IS_NATIVE_ANDROID) {
+      NativeBibleAudio.addListener('stateChanged', (evt) => {
+        if (!evt) return;
+        if (typeof evt.verseIndex === 'number') {
+          verseIdxRef.current = evt.verseIndex;
+          setCurrentVerseIdx(evt.verseIndex);
+        }
+        if (evt.state === 'playing') {
+          playingRef.current = true;
+          setIsPlaying(true);
+          setVoiceMissing(false);
+        } else if (evt.state === 'paused' || evt.state === 'stopped') {
+          playingRef.current = false;
+          setIsPlaying(false);
+          if (evt.message === 'headset_disconnected') {
+            setStatusNote('Paused because headphones were disconnected.');
+          } else if (evt.message === 'interrupted') {
+            setStatusNote('Paused for an audio interruption.');
+          }
+        } else if (evt.state === 'completed') {
+          playingRef.current = false;
+          setIsPlaying(false);
+          markCompleted();
+          if (autoNext) stepChapter(1, true);
+        } else if (evt.state === 'prevChapter') {
+          stepChapter(-1, playingRef.current);
+        } else if (evt.state === 'nextChapter') {
+          stepChapter(1, playingRef.current);
+        } else if (evt.state === 'voiceMissing') {
+          playingRef.current = false;
+          setIsPlaying(false);
+          setVoiceMissing(true);
+          setStatusNote(evt.message || 'Language voice is not installed on this device.');
+        } else if (evt.state === 'error' && evt.message) {
+          setStatusNote(evt.message);
+        }
+      }).then((h) => {
+        listener = h;
+      });
+    }
+
     return () => {
-      playingRef.current = false;
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
-        window.speechSynthesis.cancel();
+      listener?.remove?.();
+      if (!IS_NATIVE_ANDROID) {
+        playingRef.current = false;
+        if (typeof window !== 'undefined' && window.speechSynthesis) {
+          window.speechSynthesis.cancel();
+        }
       }
       if (sleepTimerRef.current) window.clearTimeout(sleepTimerRef.current);
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Check native TTS voice availability when language changes on Android
+  useEffect(() => {
+    if (!IS_NATIVE_ANDROID) return;
+    setVoiceMissing(false);
+    NativeBibleAudio.checkVoiceAvailability({ langCode })
+      .then((res) => {
+        if (res && res.available === false) {
+          setVoiceMissing(true);
+          setStatusNote(
+            `${langCfg.nativeName} voice data is not installed on this device yet.`
+          );
+        }
+      })
+      .catch(() => {});
+  }, [langCode, langCfg.nativeName]);
 
   // Sleep timer
   useEffect(() => {
@@ -213,6 +282,9 @@ export default function BibleAudioView({
   const stopAll = () => {
     playingRef.current = false;
     setIsPlaying(false);
+    if (IS_NATIVE_ANDROID) {
+      NativeBibleAudio.pause().catch(() => {});
+    }
     if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
@@ -302,6 +374,25 @@ export default function BibleAudioView({
         });
       return;
     }
+    // Use Native Android Foreground MediaService + TextToSpeech when running as APK
+    if (IS_NATIVE_ANDROID) {
+      playingRef.current = true;
+      setIsPlaying(true);
+      NativeBibleAudio.startChapter({
+        title: `${activeBook?.name || 'Bible'} ${chapter}`,
+        subtitle: langCfg.nativeName,
+        langCode,
+        verses: activeVerses,
+        startVerseIndex: verseIdxRef.current || 0,
+        rate: speed,
+      }).catch((err) => {
+        playingRef.current = false;
+        setIsPlaying(false);
+        setStatusNote(err?.message || 'Could not start native audio service.');
+      });
+      return;
+    }
+
     playingRef.current = true;
     setIsPlaying(true);
     window.speechSynthesis?.cancel();
@@ -616,6 +707,9 @@ export default function BibleAudioView({
                     const next = SPEEDS[(SPEEDS.indexOf(speed) + 1) % SPEEDS.length];
                     setSpeed(next);
                     if (audioRef.current) audioRef.current.playbackRate = next;
+                    if (IS_NATIVE_ANDROID) {
+                      NativeBibleAudio.setRate({ rate: next }).catch(() => {});
+                    }
                   }}
                   className="glass-btn rounded-full px-3 py-1.5 font-medium"
                 >
@@ -663,6 +757,24 @@ export default function BibleAudioView({
               {statusNote && (
                 <p className="mt-4 text-xs" style={{ color: 'var(--text-muted)' }}>
                   {statusNote}
+                </p>
+              )}
+
+              {IS_NATIVE_ANDROID && voiceMissing && (
+                <button
+                  type="button"
+                  onClick={() => NativeBibleAudio.openTtsSettings().catch(() => {})}
+                  className="glass-btn mt-2 inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-medium"
+                  style={{ color: 'var(--accent)' }}
+                >
+                  <Settings className="h-3.5 w-3.5" />
+                  <span>Install {langCfg.nativeName} Voice</span>
+                </button>
+              )}
+
+              {IS_NATIVE_ANDROID && (
+                <p className="mt-2 text-[10px]" style={{ color: 'var(--accent-gold)' }}>
+                  Native background audio &amp; lock-screen controls enabled
                 </p>
               )}
 

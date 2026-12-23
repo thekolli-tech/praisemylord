@@ -15,6 +15,7 @@ public class MainActivity extends BridgeActivity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(AppUpdaterPlugin.class);
+        registerPlugin(BibleAudioPlugin.class);
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
 
