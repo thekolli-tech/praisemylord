@@ -2,8 +2,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 
 // Keep in sync with package.json, public/version.json, and android/app/build.gradle
-export const APP_VERSION = '1.0.1';
-export const APP_VERSION_CODE = 2;
+export const APP_VERSION = '1.0.2';
+export const APP_VERSION_CODE = 3;
 
 const REMOTE_VERSION_URL =
   import.meta.env.VITE_UPDATE_MANIFEST_URL ||
