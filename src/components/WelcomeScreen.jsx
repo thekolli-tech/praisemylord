@@ -1,18 +1,27 @@
 import React, { useState } from 'react';
-import { Loader2, Mail } from 'lucide-react';
-import { getAuthRedirectUrl, isSupabaseConfigured, supabase } from '../lib/supabase';
+import { CheckCircle2, Loader2, Mail, Monitor, Moon, Sun } from 'lucide-react';
+import {
+  classifyAuthError,
+  getAuthRedirectUrl,
+  isSupabaseConfigured,
+  supabase,
+} from '../lib/supabase';
+import { useTheme } from '../lib/theme';
 
-export default function WelcomeScreen({ onOpenLegal }) {
+export default function WelcomeScreen({ onOpenLegal, verifyState, onClearVerify }) {
+  const { isDark, themeMode, setThemeMode } = useTheme();
   const [showEmail, setShowEmail] = useState(false);
   const [mode, setMode] = useState('signin'); // 'signin' | 'signup'
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState('');
+  const [pendingEmail, setPendingEmail] = useState('');
   const [message, setMessage] = useState('');
 
   const handleGoogleAuth = async () => {
-    if (!supabase) return;
+    if (!supabase || loading) return;
     setError('');
     setMessage('');
     setLoading(true);
@@ -25,14 +34,14 @@ export default function WelcomeScreen({ onOpenLegal }) {
       });
       if (err) throw err;
     } catch (err) {
-      setError(err?.message || 'Google sign-in failed. Please try again.');
+      setError(classifyAuthError(err));
       setLoading(false);
     }
   };
 
   const handleEmailAuth = async (e) => {
     e.preventDefault();
-    if (!supabase) return;
+    if (!supabase || loading) return;
     setError('');
     setMessage('');
     setLoading(true);
@@ -41,9 +50,11 @@ export default function WelcomeScreen({ onOpenLegal }) {
         const { error: err } = await supabase.auth.signUp({
           email: email.trim(),
           password,
+          options: { emailRedirectTo: getAuthRedirectUrl() },
         });
         if (err) throw err;
-        setMessage('Account created. Check your email to confirm, then sign in.');
+        setPendingEmail(email.trim());
+        setMessage('Verification link sent. Open your email and tap Verify to continue.');
       } else {
         const { error: err } = await supabase.auth.signInWithPassword({
           email: email.trim(),
@@ -52,56 +63,136 @@ export default function WelcomeScreen({ onOpenLegal }) {
         if (err) throw err;
       }
     } catch (err) {
-      setError(err?.message || 'Unable to sign in. Please check your details.');
+      setError(classifyAuthError(err));
     } finally {
       setLoading(false);
     }
   };
 
+  const handleResend = async () => {
+    if (!supabase || !pendingEmail || resending) return;
+    setResending(true);
+    setError('');
+    try {
+      const { error: err } = await supabase.auth.resend({
+        type: 'signup',
+        email: pendingEmail,
+        options: { emailRedirectTo: getAuthRedirectUrl() },
+      });
+      if (err) throw err;
+      setMessage('A fresh verification email has been sent.');
+    } catch (err) {
+      setError(classifyAuthError(err));
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const cycleTheme = () => {
+    const order = ['system', 'light', 'dark'];
+    setThemeMode(order[(order.indexOf(themeMode) + 1) % order.length]);
+  };
+
   return (
-    <div className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center bg-white px-6 py-10 text-[#2c1418]">
+    <div
+      className="relative flex min-h-[100dvh] w-full flex-col items-center justify-center px-6 py-10 transition-colors"
+      style={{ backgroundColor: 'var(--bg-page)', color: 'var(--text-primary)' }}
+    >
+      {/* Subtle theme toggle in top-right */}
+      <button
+        type="button"
+        onClick={cycleTheme}
+        className="glass-btn fixed right-4 top-4 z-20 flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-medium"
+        style={{ marginTop: 'var(--safe-top)', color: 'var(--text-primary)' }}
+        title="Switch theme"
+      >
+        {themeMode === 'system' ? (
+          <Monitor className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+        ) : isDark ? (
+          <Moon className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+        ) : (
+          <Sun className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+        )}
+        <span className="capitalize">{themeMode}</span>
+      </button>
+
       {/* Subtle golden breathing halo */}
-      <div className="halo-glow opacity-55" style={{ top: '34%' }} aria-hidden="true" />
+      <div className="halo-glow opacity-55" style={{ top: '32%' }} aria-hidden="true" />
 
       <div className="relative z-10 flex w-full max-w-sm flex-col items-center text-center">
-        {/* Centered logo */}
         <img
-          src="/logo.png"
+          src={isDark ? '/jesus-dark.png' : '/logo.png'}
           alt="Praise My Lord"
-          className="h-auto w-52 max-w-[70vw] object-contain mix-blend-multiply select-none"
+          className={`h-auto object-contain select-none ${
+            isDark ? 'w-44 rounded-3xl' : 'w-52 max-w-[70vw] mix-blend-multiply'
+          }`}
           draggable={false}
         />
 
-        <h1 className="font-sacred mt-3 text-3xl font-normal tracking-wide text-[#2c1418]">
+        <h1 className="font-sacred mt-3 text-3xl font-normal tracking-wide">
           Praise My Lord
         </h1>
-        <p className="mt-2 max-w-xs text-sm leading-relaxed text-[#7a6360]">
+        <p className="mt-2 max-w-xs text-sm leading-relaxed" style={{ color: 'var(--text-muted)' }}>
           A quiet sanctuary for daily prayer, scripture, and stillness.
         </p>
 
+        {/* Verification Feedback Banner */}
+        {verifyState && (
+          <div
+            className={`mt-5 w-full rounded-2xl border p-4 text-left text-xs ${
+              verifyState.ok
+                ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-700'
+                : 'border-red-500/30 bg-red-500/10 text-red-500'
+            }`}
+          >
+            <div className="flex items-start gap-2">
+              {verifyState.ok && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />}
+              <span>
+                {verifyState.ok
+                  ? 'Email verified successfully! You may now continue.'
+                  : verifyState.error}
+              </span>
+            </div>
+            {onClearVerify && (
+              <button
+                type="button"
+                onClick={onClearVerify}
+                className="mt-2 text-[11px] underline opacity-80"
+              >
+                Dismiss
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Auth Card */}
-        <div className="mt-8 w-full space-y-3">
+        <div className="mt-7 w-full space-y-3">
           {!isSupabaseConfigured ? (
-            <div className="rounded-2xl border border-[#c7923e]/35 bg-[#fcf6eb] p-4 text-left text-xs leading-relaxed text-[#5e3d14]">
+            <div
+              className="rounded-2xl border p-4 text-left text-xs leading-relaxed"
+              style={{
+                borderColor: 'var(--border-subtle)',
+                backgroundColor: 'var(--bg-surface)',
+                color: 'var(--text-secondary)',
+              }}
+            >
               <p className="font-medium">Supabase not connected yet</p>
               <p className="mt-1">
-                Copy <code className="rounded bg-white px-1 py-0.5">.env.example</code> to{' '}
-                <code className="rounded bg-white px-1 py-0.5">.env</code> and configure{' '}
-                <code className="rounded bg-white px-1 py-0.5">VITE_SUPABASE_URL</code> and{' '}
-                <code className="rounded bg-white px-1 py-0.5">VITE_SUPABASE_ANON_KEY</code>.
+                Configure <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code>{' '}
+                to enable sign-in.
               </p>
             </div>
           ) : (
             <>
-              {/* Prominent Continue with Google button */}
               <button
                 type="button"
                 onClick={handleGoogleAuth}
                 disabled={loading}
-                className="flex w-full items-center justify-center gap-3 rounded-2xl border border-[#2c1418]/14 bg-white px-5 py-3.5 text-sm font-semibold text-[#2c1418] shadow-[0_8px_24px_rgba(44,20,24,0.08)] transition active:scale-[0.98] disabled:opacity-60"
+                className="glass-btn flex w-full items-center justify-center gap-3 rounded-2xl px-5 py-3.5 text-sm font-semibold shadow-sm transition active:scale-[0.98] disabled:opacity-60"
+                style={{ color: 'var(--text-primary)' }}
               >
                 {loading && !showEmail ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-[#c82b1d]" />
+                  <Loader2 className="h-4 w-4 animate-spin" style={{ color: 'var(--accent)' }} />
                 ) : (
                   <svg className="h-5 w-5 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
                     <path
@@ -113,7 +204,6 @@ export default function WelcomeScreen({ onOpenLegal }) {
                 <span>Continue with Google</span>
               </button>
 
-              {/* Subtle toggle for Email Sign In / Sign Up backup */}
               <button
                 type="button"
                 onClick={() => {
@@ -121,14 +211,27 @@ export default function WelcomeScreen({ onOpenLegal }) {
                   setError('');
                   setMessage('');
                 }}
-                className="pt-1 text-xs font-medium text-[#7a6360] underline-offset-4 transition hover:text-[#2c1418] hover:underline"
+                className="pt-1 text-xs font-medium underline-offset-4 hover:underline"
+                style={{ color: 'var(--text-muted)' }}
               >
                 {showEmail ? 'Hide email sign in' : 'Use email instead'}
               </button>
 
               {showEmail && (
-                <div className="mt-2 rounded-3xl border border-[#2c1418]/10 bg-[#fcfaf7] p-4 text-left shadow-sm">
-                  <div className="mb-3 grid grid-cols-2 rounded-xl border border-[#2c1418]/10 bg-white p-1">
+                <div
+                  className="mt-2 rounded-3xl border p-4 text-left"
+                  style={{
+                    backgroundColor: 'var(--bg-surface)',
+                    borderColor: 'var(--border-subtle)',
+                  }}
+                >
+                  <div
+                    className="mb-3 grid grid-cols-2 rounded-xl border p-1"
+                    style={{
+                      backgroundColor: 'var(--bg-input)',
+                      borderColor: 'var(--border-subtle)',
+                    }}
+                  >
                     <button
                       type="button"
                       onClick={() => {
@@ -137,9 +240,7 @@ export default function WelcomeScreen({ onOpenLegal }) {
                         setMessage('');
                       }}
                       className={`rounded-lg py-1.5 text-xs font-medium transition ${
-                        mode === 'signin'
-                          ? 'bg-[#c82b1d]/10 text-[#9e2116]'
-                          : 'text-[#8a7370]'
+                        mode === 'signin' ? 'bg-white/15 font-semibold' : 'opacity-65'
                       }`}
                     >
                       Sign In
@@ -152,9 +253,7 @@ export default function WelcomeScreen({ onOpenLegal }) {
                         setMessage('');
                       }}
                       className={`rounded-lg py-1.5 text-xs font-medium transition ${
-                        mode === 'signup'
-                          ? 'bg-[#c82b1d]/10 text-[#9e2116]'
-                          : 'text-[#8a7370]'
+                        mode === 'signup' ? 'bg-white/15 font-semibold' : 'opacity-65'
                       }`}
                     >
                       Sign Up
@@ -169,7 +268,12 @@ export default function WelcomeScreen({ onOpenLegal }) {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="Email address"
                       autoComplete="email"
-                      className="w-full rounded-xl border border-[#2c1418]/12 bg-white px-3.5 py-2.5 text-sm text-[#2c1418] placeholder-[#8a7370] outline-none focus:border-[#c82b1d]/40"
+                      className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-input)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
                     />
                     <input
                       type="password"
@@ -179,13 +283,18 @@ export default function WelcomeScreen({ onOpenLegal }) {
                       onChange={(e) => setPassword(e.target.value)}
                       placeholder="Password (min. 6 characters)"
                       autoComplete={mode === 'signin' ? 'current-password' : 'new-password'}
-                      className="w-full rounded-xl border border-[#2c1418]/12 bg-white px-3.5 py-2.5 text-sm text-[#2c1418] placeholder-[#8a7370] outline-none focus:border-[#c82b1d]/40"
+                      className="w-full rounded-xl border px-3.5 py-2.5 text-sm outline-none"
+                      style={{
+                        backgroundColor: 'var(--bg-input)',
+                        borderColor: 'var(--border-subtle)',
+                        color: 'var(--text-primary)',
+                      }}
                     />
 
                     <button
                       type="submit"
                       disabled={loading}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c82b1d] py-2.5 text-sm font-medium text-white shadow-[0_6px_18px_rgba(200,43,29,0.20)] transition active:scale-[0.98] disabled:opacity-60"
+                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#c82b1d] py-2.5 text-sm font-medium text-white transition active:scale-[0.98] disabled:opacity-60"
                     >
                       {loading ? (
                         <Loader2 className="h-4 w-4 animate-spin" />
@@ -195,16 +304,27 @@ export default function WelcomeScreen({ onOpenLegal }) {
                       {mode === 'signin' ? 'Sign In' : 'Create Account'}
                     </button>
                   </form>
+
+                  {pendingEmail && (
+                    <button
+                      type="button"
+                      onClick={handleResend}
+                      disabled={resending}
+                      className="mt-3 w-full text-center text-xs underline opacity-80 disabled:opacity-40"
+                    >
+                      {resending ? 'Sending...' : 'Resend verification email'}
+                    </button>
+                  )}
                 </div>
               )}
 
               {error && (
-                <p className="rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
+                <p className="rounded-xl bg-red-500/12 px-3 py-2 text-xs text-red-500">
                   {error}
                 </p>
               )}
               {message && (
-                <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                <p className="rounded-xl bg-emerald-500/12 px-3 py-2 text-xs text-emerald-600">
                   {message}
                 </p>
               )}
@@ -213,11 +333,14 @@ export default function WelcomeScreen({ onOpenLegal }) {
         </div>
 
         {/* Quiet legal links */}
-        <div className="mt-8 flex items-center justify-center gap-2 text-[10px] tracking-wide text-[#8a7370]">
+        <div
+          className="mt-8 flex items-center justify-center gap-2 text-[10px] tracking-wide"
+          style={{ color: 'var(--text-muted)' }}
+        >
           <button
             type="button"
             onClick={() => onOpenLegal('privacy')}
-            className="hover:text-[#2c1418] hover:underline"
+            className="hover:underline"
           >
             Privacy Policy
           </button>
@@ -225,7 +348,7 @@ export default function WelcomeScreen({ onOpenLegal }) {
           <button
             type="button"
             onClick={() => onOpenLegal('terms')}
-            className="hover:text-[#2c1418] hover:underline"
+            className="hover:underline"
           >
             Terms &amp; Conditions
           </button>

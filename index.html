@@ -18,8 +18,18 @@
       rel="stylesheet"
     />
     <title>Praise My Lord</title>
+    <script>
+      (function () {
+        try {
+          var mode = localStorage.getItem('pml_theme_mode_v1') || 'system';
+          var dark = mode === 'dark' || (mode === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+          document.documentElement.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (e) {}
+      })();
+    </script>
   </head>
-  <body class="bg-white text-[#2c1418] antialiased selection:bg-amber-200/50 selection:text-[#2c1418]">
+  <body class="antialiased selection:bg-amber-200/40">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

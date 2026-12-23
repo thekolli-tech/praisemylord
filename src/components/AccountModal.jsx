@@ -3,13 +3,17 @@ import {
   Crown,
   Download,
   LogOut,
+  Monitor,
+  Moon,
   RefreshCw,
   RotateCcw,
   Sparkles,
+  Sun,
   X,
 } from 'lucide-react';
 import { GLOW_PRESETS } from '../lib/supabase';
 import { APP_VERSION } from '../lib/appUpdate';
+import { useTheme } from '../lib/theme';
 
 export default function AccountModal({
   onClose,
@@ -28,6 +32,7 @@ export default function AccountModal({
   checkingUpdate,
   updateNotice,
 }) {
+  const { themeMode, setThemeMode } = useTheme();
   const expiryLabel = profile?.pro_expires_at
     ? new Date(profile.pro_expires_at).toLocaleDateString(undefined, {
         year: 'numeric',
@@ -39,8 +44,18 @@ export default function AccountModal({
   const isExpired = Boolean(profile?.is_pro && !proActive);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-[#2c1418]/28 p-4 backdrop-blur-sm sm:items-center">
-      <div className="relative w-full max-w-sm rounded-[28px] border border-[#2c1418]/10 bg-white p-6 shadow-[0_20px_60px_rgba(44,20,24,0.16)]">
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center p-4 backdrop-blur-sm sm:items-center"
+      style={{ backgroundColor: 'var(--bg-backdrop)' }}
+    >
+      <div
+        className="relative w-full max-w-sm rounded-[28px] border p-6 shadow-2xl"
+        style={{
+          backgroundColor: 'var(--bg-page)',
+          borderColor: 'var(--border-subtle)',
+          color: 'var(--text-primary)',
+        }}
+      >
         <button
           type="button"
           onClick={onClose}
@@ -78,6 +93,46 @@ export default function AccountModal({
                 <span className="text-[#8a7370]">Free Tier</span>
               )}
             </div>
+          </div>
+        </div>
+
+        {/* Appearance: Light / Dark / System Default */}
+        <div
+          className="mt-4 rounded-2xl border p-3"
+          style={{ backgroundColor: 'var(--bg-surface)', borderColor: 'var(--border-subtle)' }}
+        >
+          <p
+            className="mb-2 text-[10px] font-medium uppercase tracking-widest"
+            style={{ color: 'var(--text-muted)' }}
+          >
+            Appearance
+          </p>
+          <div className="grid grid-cols-3 gap-1.5">
+            {[
+              { id: 'light', label: 'Light', Icon: Sun },
+              { id: 'dark', label: 'Dark', Icon: Moon },
+              { id: 'system', label: 'System', Icon: Monitor },
+            ].map(({ id, label, Icon }) => {
+              const active = themeMode === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  onClick={() => setThemeMode(id)}
+                  className={`flex items-center justify-center gap-1 rounded-xl border py-2 text-[11px] font-medium transition ${
+                    active ? 'glass-btn-active font-semibold' : ''
+                  }`}
+                  style={{
+                    borderColor: active ? 'var(--btn-active-border)' : 'var(--border-subtle)',
+                    backgroundColor: active ? undefined : 'var(--bg-input)',
+                    color: 'var(--text-primary)',
+                  }}
+                >
+                  <Icon className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+                  <span>{label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 

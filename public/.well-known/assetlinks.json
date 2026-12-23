@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.praisemylord.app",
+      "sha256_cert_fingerprints": [
+        "03:57:60:B0:E2:07:83:57:95:06:F7:22:B4:ED:18:5C:69:1F:8F:7B:CA:9F:F8:EE:34:FB:94:4B:02:DC:78:2F"
+      ]
+    }
+  }
+]

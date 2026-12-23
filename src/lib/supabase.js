@@ -46,10 +46,45 @@ export const supabase = isSupabaseConfigured
   : null;
 
 /**
- * Listen for Supabase Google OAuth deep-link redirects on native Android/iOS APKs:
- * com.praisemylord.app://login-callback?code=... or #access_token=...&refresh_token=...
+ * Maps raw Supabase / network errors into clear, honest user-facing categories.
  */
-export function initNativeAuthListener(onSessionReady) {
+export function classifyAuthError(err) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'No internet connection. Please check your network and try again.';
+  }
+  const msg = String(err?.message || err || '').toLowerCase();
+  if (!msg) return 'Server not responding. Please try again shortly.';
+  if (msg.includes('failed to fetch') || msg.includes('networkerror') || msg.includes('timeout')) {
+    return 'Server unavailable right now. Please check your internet or try again shortly.';
+  }
+  if (msg.includes('invalid login credentials')) {
+    return 'Invalid email or password. Please check your details.';
+  }
+  if (msg.includes('email not confirmed')) {
+    return 'Please verify your email address using the link we sent you before signing in.';
+  }
+  if (msg.includes('already registered')) {
+    return 'An account with this email already exists. Try signing in instead.';
+  }
+  if (msg.includes('expired') || msg.includes('otp_expired')) {
+    return 'This verification link has expired. Request a new verification email.';
+  }
+  if (msg.includes('cancel')) {
+    return 'Google sign-in was cancelled.';
+  }
+  if (msg.includes('provider is not enabled') || msg.includes('redirect')) {
+    return 'Google authentication configuration is incomplete. Please contact support.';
+  }
+  return err?.message || 'Unable to complete sign-in. Please try again.';
+}
+
+/**
+ * Listen for Supabase OAuth AND email-verification deep links on native Android APKs:
+ *   com.praisemylord.app://login-callback?code=...
+ *   com.praisemylord.app://verify-email?token_hash=...&type=signup
+ * Handles both cold-start (getLaunchUrl) and already-running (appUrlOpen).
+ */
+export function initNativeAuthListener(onSessionReady, onVerificationResult) {
   if (!supabase || !isNativeApp()) {
     return () => {};
   }
@@ -57,15 +92,33 @@ export function initNativeAuthListener(onSessionReady) {
   let listenerHandle = null;
   let active = true;
 
-  CapApp.addListener('appUrlOpen', async ({ url }) => {
-    if (!active || !url || !url.startsWith(NATIVE_AUTH_REDIRECT_URL)) {
-      return;
-    }
+  const handleIncomingUrl = async (url) => {
+    if (!active || !url) return;
 
     try {
       const parsed = new URL(url);
+      const tokenHash = parsed.searchParams.get('token_hash');
+      const otpType = parsed.searchParams.get('type') || 'signup';
       const code = parsed.searchParams.get('code');
 
+      // 1. Email verification token link
+      if (tokenHash) {
+        const { data, error } = await supabase.auth.verifyOtp({
+          token_hash: tokenHash,
+          type: otpType,
+        });
+        if (error) {
+          onVerificationResult?.({ ok: false, error: classifyAuthError(error) });
+        } else {
+          onVerificationResult?.({ ok: true, session: data?.session || null });
+          if (data?.session && onSessionReady) onSessionReady(data.session);
+        }
+        return;
+      }
+
+      if (!url.startsWith(NATIVE_AUTH_REDIRECT_URL)) return;
+
+      // 2. PKCE code exchange
       if (code) {
         const { data, error } = await supabase.auth.exchangeCodeForSession(code);
         if (!error && data?.session && onSessionReady) {
@@ -74,7 +127,7 @@ export function initNativeAuthListener(onSessionReady) {
         return;
       }
 
-      // Fallback for implicit grant hash parameters
+      // 3. Implicit grant hash parameters fallback
       const hash = url.includes('#') ? url.split('#')[1] : '';
       if (hash) {
         const params = new URLSearchParams(hash);
@@ -93,6 +146,18 @@ export function initNativeAuthListener(onSessionReady) {
     } catch {
       // Ignore malformed deep links gracefully
     }
+  };
+
+  // Cold-start launch URL
+  CapApp.getLaunchUrl()
+    .then((launch) => {
+      if (launch?.url) handleIncomingUrl(launch.url);
+    })
+    .catch(() => {});
+
+  // Already-running app URL
+  CapApp.addListener('appUrlOpen', ({ url }) => {
+    handleIncomingUrl(url);
   }).then((handle) => {
     if (!active) {
       handle?.remove?.();

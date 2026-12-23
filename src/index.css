@@ -1,35 +1,98 @@
 @import "tailwindcss";
 
-:root {
+/* Centralized semantic color tokens for Light & Dark modes */
+:root,
+[data-theme="light"] {
   color-scheme: light;
   --safe-top: env(safe-area-inset-top, 0px);
   --safe-bottom: env(safe-area-inset-bottom, 0px);
+
+  --bg-page: #ffffff;
+  --bg-surface: #fcfaf7;
+  --bg-input: #faf7f2;
+  --bg-backdrop: rgba(44, 20, 24, 0.24);
+  --text-primary: #2c1418;
+  --text-secondary: #5e4644;
+  --text-muted: #8a7370;
+  --border-subtle: rgba(44, 20, 24, 0.09);
+  --border-strong: rgba(44, 20, 24, 0.16);
+  --accent: #c82b1d;
+  --accent-gold: #b8842d;
+  --icon-muted: #6d453b;
+
+  --glass-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.90) 0%, rgba(251, 247, 242, 0.80) 100%);
+  --glass-border: rgba(44, 20, 24, 0.09);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.95), 0 12px 36px rgba(44, 20, 24, 0.07);
+
+  --btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.96) 0%, rgba(248, 243, 237, 0.90) 100%);
+  --btn-border: rgba(44, 20, 24, 0.08);
+  --btn-active-bg: linear-gradient(180deg, rgba(200, 43, 29, 0.11) 0%, rgba(217, 155, 72, 0.12) 100%);
+  --btn-active-border: rgba(200, 43, 29, 0.34);
+  --btn-press: rgba(242, 233, 223, 0.95);
+
+  --halo-bg: radial-gradient(circle, rgba(232, 184, 108, 0.28) 0%, rgba(214, 128, 86, 0.10) 42%, rgba(255, 255, 255, 0) 74%);
+  --vignette: radial-gradient(ellipse 76% 72% at 50% 48%, transparent 58%, rgba(255, 255, 255, 0.72) 100%);
+  --scroll-thumb: rgba(44, 20, 24, 0.16);
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --bg-page: #000000;
+  --bg-surface: #141414;
+  --bg-input: #1c1c1c;
+  --bg-backdrop: rgba(0, 0, 0, 0.80);
+  --text-primary: #f5f2ec;
+  --text-secondary: #cfcac2;
+  --text-muted: #8f8a82;
+  --border-subtle: rgba(255, 255, 255, 0.11);
+  --border-strong: rgba(255, 255, 255, 0.18);
+  --accent: #f5cc78;
+  --accent-gold: #f5cc78;
+  --icon-muted: #e6c680;
+
+  --glass-bg: linear-gradient(180deg, rgba(28, 28, 28, 0.92) 0%, rgba(18, 18, 18, 0.94) 100%);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 16px 44px rgba(0, 0, 0, 0.72);
+
+  --btn-bg: linear-gradient(180deg, rgba(36, 36, 36, 0.96) 0%, rgba(26, 26, 26, 0.94) 100%);
+  --btn-border: rgba(255, 255, 255, 0.10);
+  --btn-active-bg: linear-gradient(180deg, rgba(245, 204, 120, 0.22) 0%, rgba(217, 169, 86, 0.10) 100%);
+  --btn-active-border: rgba(245, 204, 120, 0.45);
+  --btn-press: rgba(52, 52, 52, 0.96);
+
+  --halo-bg: radial-gradient(circle, rgba(255, 220, 145, 0.26) 0%, rgba(217, 169, 86, 0.11) 40%, rgba(0, 0, 0, 0) 74%);
+  --vignette:
+    radial-gradient(ellipse 68% 62% at 50% 42%, transparent 45%, #000000 96%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0.35) 0%, transparent 18%, transparent 74%, #000000 100%);
+  --scroll-thumb: rgba(255, 255, 255, 0.18);
 }
 
 html,
 body,
 #root {
-  background-color: #ffffff;
-  color: #2c1418;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
   margin: 0;
   padding: 0;
   height: 100%;
   overflow: hidden;
   -webkit-tap-highlight-color: transparent;
+  transition: background-color 220ms ease, color 220ms ease;
 }
 
 .font-sacred {
   font-family: Georgia, "Palatino Linotype", "Book Antiqua", Palatino, serif;
 }
 
-/* Subtle, peaceful CSS halo glow behind the logo / centerpiece on white */
+/* Subtle, peaceful CSS halo glow behind portrait */
 @keyframes halo-breathe {
   0%, 100% {
-    opacity: 0.42;
+    opacity: 0.44;
     transform: translate(-50%, -50%) scale(1);
   }
   50% {
-    opacity: 0.62;
+    opacity: 0.66;
     transform: translate(-50%, -50%) scale(1.045);
   }
 }
@@ -37,73 +100,46 @@ body,
 .halo-glow {
   position: absolute;
   left: 50%;
-  top: 46%;
+  top: 44%;
   width: min(82vw, 390px);
   height: min(82vw, 390px);
   border-radius: 9999px;
-  background: radial-gradient(
-    circle,
-    rgba(232, 184, 108, 0.28) 0%,
-    rgba(214, 128, 86, 0.12) 40%,
-    rgba(255, 255, 255, 0) 74%
-  );
-  filter: blur(26px);
+  background: var(--halo-bg);
+  filter: blur(24px);
   pointer-events: none;
   animation: halo-breathe 9s ease-in-out infinite;
 }
 
-/* Translucent frosted pearl liquid-glass surfaces */
+/* Theme-aware translucent liquid-glass panels */
 .liquid-glass {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.88) 0%,
-    rgba(251, 247, 242, 0.78) 100%
-  );
-  border: 1px solid rgba(44, 20, 24, 0.09);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.95),
-    0 12px 36px rgba(44, 20, 24, 0.07);
+  background: var(--glass-bg);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
   backdrop-filter: blur(20px) saturate(130%);
   -webkit-backdrop-filter: blur(20px) saturate(130%);
 }
 
 .glass-btn {
-  background: linear-gradient(
-    180deg,
-    rgba(255, 255, 255, 0.96) 0%,
-    rgba(248, 243, 237, 0.88) 100%
-  );
-  border: 1px solid rgba(44, 20, 24, 0.08);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 1),
-    0 2px 10px rgba(44, 20, 24, 0.04);
+  background: var(--btn-bg);
+  border: 1px solid var(--btn-border);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08);
   transition: transform 140ms ease, background 180ms ease, border-color 180ms ease;
 }
 
 .glass-btn:active {
   transform: scale(0.95);
-  background: rgba(242, 233, 223, 0.95);
+  background: var(--btn-press);
 }
 
 .glass-btn-active {
-  background: linear-gradient(
-    180deg,
-    rgba(200, 43, 29, 0.11) 0%,
-    rgba(217, 155, 72, 0.12) 100%
-  );
-  border-color: rgba(200, 43, 29, 0.34);
-  box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.9),
-    0 4px 14px rgba(200, 43, 29, 0.10);
+  background: var(--btn-active-bg);
+  border-color: var(--btn-active-border);
 }
 
-/* Soft edge fade on white */
 .portrait-vignette {
-  background:
-    radial-gradient(ellipse 76% 72% at 50% 48%, transparent 58%, rgba(255, 255, 255, 0.72) 100%);
+  background: var(--vignette);
 }
 
-/* Minimal custom scrollbar for reading views */
 .quiet-scroll::-webkit-scrollbar {
   width: 4px;
 }
@@ -111,6 +147,75 @@ body,
   background: transparent;
 }
 .quiet-scroll::-webkit-scrollbar-thumb {
-  background: rgba(44, 20, 24, 0.16);
+  background: var(--scroll-thumb);
   border-radius: 9999px;
+}
+
+/* Utility semantic theme classes */
+.theme-page {
+  background-color: var(--bg-page);
+  color: var(--text-primary);
+}
+.theme-surface {
+  background-color: var(--bg-surface);
+  color: var(--text-primary);
+  border-color: var(--border-subtle);
+}
+.theme-text {
+  color: var(--text-primary);
+}
+.theme-muted {
+  color: var(--text-muted);
+}
+.theme-border {
+  border-color: var(--border-subtle);
+}
+
+/* Global Dark Mode surface & typography harmonization across all modals/readers */
+[data-theme="dark"] .bg-white,
+[data-theme="dark"] .bg-white\/95,
+[data-theme="dark"] .bg-white\/98,
+[data-theme="dark"] .bg-white\/85,
+[data-theme="dark"] .bg-white\/80 {
+  background-color: #121212 !important;
+}
+[data-theme="dark"] .bg-\[\#fcfaf7\],
+[data-theme="dark"] .bg-\[\#faf7f2\],
+[data-theme="dark"] .bg-\[\#f7efe2\],
+[data-theme="dark"] .bg-\[\#fcf6eb\],
+[data-theme="dark"] .bg-\[\#fcf2e3\] {
+  background-color: #1c1c1c !important;
+}
+[data-theme="dark"] .bg-\[\#f7e7c8\],
+[data-theme="dark"] .bg-\[\#f7e7c8\]\/75 {
+  background-color: rgba(245, 204, 120, 0.18) !important;
+}
+[data-theme="dark"] .text-\[\#2c1418\],
+[data-theme="dark"] .text-\[\#3a2024\],
+[data-theme="dark"] .text-\[\#4a3230\],
+[data-theme="dark"] .text-\[\#4a3222\],
+[data-theme="dark"] .text-\[\#5e3d14\],
+[data-theme="dark"] .text-\[\#5e4644\] {
+  color: #f3efe8 !important;
+}
+[data-theme="dark"] .text-\[\#6b5350\],
+[data-theme="dark"] .text-\[\#7a6360\],
+[data-theme="dark"] .text-\[\#8a7370\] {
+  color: #a39d94 !important;
+}
+[data-theme="dark"] .text-\[\#c82b1d\],
+[data-theme="dark"] .text-\[\#9e2116\],
+[data-theme="dark"] .text-\[\#b02216\],
+[data-theme="dark"] .text-\[\#b52317\] {
+  color: #f5b96b !important;
+}
+[data-theme="dark"] .border-\[\#2c1418\]\/8,
+[data-theme="dark"] .border-\[\#2c1418\]\/10,
+[data-theme="dark"] .border-\[\#2c1418\]\/12,
+[data-theme="dark"] .border-\[\#2c1418\]\/14,
+[data-theme="dark"] .border-\[\#2c1418\]\/15 {
+  border-color: rgba(255, 255, 255, 0.12) !important;
+}
+[data-theme="dark"] .bg-\[\#2c1418\]\/5 {
+  background-color: rgba(255, 255, 255, 0.08) !important;
 }

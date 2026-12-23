@@ -9,9 +9,12 @@ import {
   ImagePlus,
   ListMusic,
   Lock,
+  Monitor,
+  Moon,
   Music,
   Pause,
   Pencil,
+  Sun,
   User,
 } from 'lucide-react';
 import { FALLBACK_BIBLE } from './data/fallbackBible';
@@ -57,6 +60,7 @@ import UpdateModal from './components/UpdateModal';
 import ComingSoonModal from './components/ComingSoonModal';
 import SubscriptionModal from './components/SubscriptionModal';
 import { APP_VERSION, checkForAppUpdate } from './lib/appUpdate';
+import { useTheme } from './lib/theme';
 
 function formatShortTime(totalSeconds) {
   const m = Math.floor(totalSeconds / 60);
@@ -74,8 +78,10 @@ function hexToRgba(hex, alpha) {
 }
 
 export default function App() {
+  const { isDark, themeMode, setThemeMode } = useTheme();
   const [activeView, setActiveView] = useState(null); // null | 'pray' | 'bible' | 'bookmarks' | 'timer'
-  const [activeModal, setActiveModal] = useState(null); // null | 'auth' | 'paywall' | 'account' | 'editName' | 'privacy' | 'terms' | 'songs'
+  const [activeModal, setActiveModal] = useState(null); // null | 'auth' | 'paywall' | 'account' | 'editName' | 'privacy' | 'terms' | 'songs' | 'subscription'
+  const [verifyState, setVerifyState] = useState(null);
   const [authReason, setAuthReason] = useState('');
   const [statusNotice, setStatusNotice] = useState('');
   const [refreshingProfile, setRefreshingProfile] = useState(false);
@@ -135,7 +141,11 @@ export default function App() {
   const displayGlow =
     proActive && profile?.glow_color ? profile.glow_color : DEFAULT_GLOW_COLOR;
   const isCustomImage = Boolean(proActive && customImageUrl);
-  const displayPortrait = isCustomImage ? customImageUrl : '/jesus.png';
+  const displayPortrait = isCustomImage
+    ? customImageUrl
+    : isDark
+    ? '/jesus-dark.png'
+    : '/jesus.png';
   const displayAudio = proActive && customAudioUrl ? customAudioUrl : '/hymn.mp3';
 
   const glowStyle = useMemo(
@@ -185,23 +195,28 @@ export default function App() {
 
     loadSession();
 
-    const cleanupNativeAuth = initNativeAuthListener(async (session) => {
-      if (!mounted) return;
-      const nextUser = session?.user || null;
-      setUser(nextUser);
-      setAuthLoading(false);
-      if (nextUser) {
-        try {
-          const prof = await fetchOrCreateProfile(nextUser);
-          if (mounted && prof) {
-            setProfile(prof);
-            saveCachedProfile(prof);
+    const cleanupNativeAuth = initNativeAuthListener(
+      async (session) => {
+        if (!mounted) return;
+        const nextUser = session?.user || null;
+        setUser(nextUser);
+        setAuthLoading(false);
+        if (nextUser) {
+          try {
+            const prof = await fetchOrCreateProfile(nextUser);
+            if (mounted && prof) {
+              setProfile(prof);
+              saveCachedProfile(prof);
+            }
+          } catch {
+            // Ignore offline errors
           }
-        } catch {
-          // Ignore offline errors
         }
+      },
+      (result) => {
+        if (mounted) setVerifyState(result);
       }
-    });
+    );
 
     const {
       data: { subscription },
@@ -619,14 +634,19 @@ export default function App() {
     setRemainingSeconds(selectedMinutes * 60);
   }, [selectedMinutes]);
 
-  // Minimal white loading screen while checking Supabase auth session
+  // Minimal loading screen matching active theme while checking Supabase auth session
   if (authLoading) {
     return (
-      <div className="flex h-[100dvh] w-full items-center justify-center bg-white">
+      <div
+        className="flex h-[100dvh] w-full items-center justify-center"
+        style={{ backgroundColor: 'var(--bg-page)' }}
+      >
         <img
-          src="/logo.png"
+          src={isDark ? '/jesus-dark.png' : '/logo.png'}
           alt="Praise My Lord"
-          className="h-auto w-40 animate-pulse object-contain mix-blend-multiply select-none"
+          className={`h-auto w-40 animate-pulse object-contain select-none ${
+            isDark ? 'rounded-2xl' : 'mix-blend-multiply'
+          }`}
           draggable={false}
         />
       </div>
@@ -637,7 +657,11 @@ export default function App() {
   if (!user) {
     return (
       <>
-        <WelcomeScreen onOpenLegal={(type) => setActiveModal(type)} />
+        <WelcomeScreen
+          onOpenLegal={(type) => setActiveModal(type)}
+          verifyState={verifyState}
+          onClearVerify={() => setVerifyState(null)}
+        />
         {(activeModal === 'privacy' || activeModal === 'terms') && (
           <LegalModal
             type={activeModal}
@@ -649,8 +673,16 @@ export default function App() {
     );
   }
 
+  const cycleTheme = () => {
+    const order = ['system', 'light', 'dark'];
+    setThemeMode(order[(order.indexOf(themeMode) + 1) % order.length]);
+  };
+
   return (
-    <div className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden bg-white text-[#2c1418]">
+    <div
+      className="relative flex h-[100dvh] w-full items-center justify-center overflow-hidden transition-colors"
+      style={{ backgroundColor: 'var(--bg-page)', color: 'var(--text-primary)' }}
+    >
       {/* Persistent audio elements */}
       <audio ref={hymnRef} src={displayAudio} loop preload="auto" />
       <audio ref={bellRef} src="/bell.mp3" preload="auto" />
@@ -671,36 +703,58 @@ export default function App() {
         onChange={handleAudioUpload}
       />
 
-      {/* Responsive White Sanctuary Frame */}
-      <div className="relative flex h-full w-full flex-col overflow-hidden bg-white md:h-[min(92dvh,860px)] md:max-w-[480px] md:rounded-[36px] md:border md:border-[#2c1418]/10 md:shadow-[0_20px_70px_rgba(44,20,24,0.10)]">
-        {/* Top bar: Praise my Lord logo (top-left) + mobile Install App + Sign In pill */}
+      {/* Responsive Sanctuary Frame */}
+      <div
+        className="relative flex h-full w-full flex-col overflow-hidden transition-colors md:h-[min(92dvh,860px)] md:max-w-[480px] md:rounded-[36px] md:border md:shadow-[0_20px_70px_rgba(0,0,0,0.22)]"
+        style={{ backgroundColor: 'var(--bg-page)', borderColor: 'var(--border-subtle)' }}
+      >
+        {/* Top bar: Praise my Lord logo/title (left) + Theme switcher + mobile Install App + Account pill */}
         <header
           className="pointer-events-none absolute inset-x-0 top-0 z-30 flex items-center justify-between gap-2 px-4 md:pt-4"
           style={{ paddingTop: 'calc(var(--safe-top) + 0.65rem)' }}
         >
           <div className="flex min-w-0 items-center gap-2">
-            <img
-              src="/logo.png"
-              alt="Praise my Lord"
-              className="h-10 w-auto shrink-0 object-contain mix-blend-multiply select-none"
-              draggable={false}
-            />
-            {proActive && displayTitle !== DEFAULT_TITLE && (
-              <span className="font-sacred truncate text-xs tracking-wide text-[#2c1418]/75">
+            {isDark ? (
+              <span className="font-sacred truncate text-base tracking-wide text-[#f5f2ec]">
                 {displayTitle}
               </span>
+            ) : (
+              <img
+                src="/logo.png"
+                alt="Praise my Lord"
+                className="h-10 w-auto shrink-0 object-contain mix-blend-multiply select-none"
+                draggable={false}
+              />
             )}
           </div>
 
-          <div className="pointer-events-auto flex shrink-0 items-center gap-2">
+          <div className="pointer-events-auto flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={cycleTheme}
+              className="glass-btn flex h-8 w-8 items-center justify-center rounded-full"
+              style={{ color: 'var(--accent-gold)' }}
+              aria-label={`Theme: ${themeMode}`}
+              title={`Theme: ${themeMode}`}
+            >
+              {themeMode === 'system' ? (
+                <Monitor className="h-3.5 w-3.5" />
+              ) : isDark ? (
+                <Moon className="h-3.5 w-3.5" />
+              ) : (
+                <Sun className="h-3.5 w-3.5" />
+              )}
+            </button>
+
             {installPrompt && (
               <button
                 type="button"
                 onClick={handleInstallApp}
-                className="flex items-center gap-1 rounded-full border border-[#c82b1d]/25 bg-[#c82b1d]/8 px-2.5 py-1.5 text-[11px] font-medium text-[#9e2116] backdrop-blur-md transition active:scale-95 md:hidden"
+                className="glass-btn flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-medium md:hidden"
+                style={{ color: 'var(--accent)' }}
               >
                 <Download className="h-3 w-3" />
-                <span>Install App</span>
+                <span>Install</span>
               </button>
             )}
 
@@ -714,25 +768,25 @@ export default function App() {
                   setActiveModal('auth');
                 }
               }}
-              className={`flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-xs font-medium backdrop-blur-md transition active:scale-95 ${
-                user
-                  ? proActive
-                    ? 'border-[#b8842d]/45 bg-[#f7efe2] text-[#5e3d14]'
-                    : 'border-[#2c1418]/15 bg-white/85 text-[#2c1418]'
-                  : 'border-[#2c1418]/12 bg-white/85 text-[#2c1418]/85 shadow-sm'
+              className={`glass-btn flex items-center gap-1.5 rounded-full px-3 py-1.5 text-xs font-medium ${
+                proActive ? 'glass-btn-active' : ''
               }`}
+              style={{ color: 'var(--text-primary)' }}
               aria-label={user ? 'Account' : 'Sign In'}
             >
               {user ? (
                 <>
-                  <span className="flex h-4 w-4 items-center justify-center rounded-full bg-[#2c1418]/10 text-[10px] font-semibold uppercase text-[#2c1418]">
+                  <span
+                    className="flex h-4 w-4 items-center justify-center rounded-full text-[10px] font-semibold uppercase"
+                    style={{ backgroundColor: 'var(--border-subtle)', color: 'var(--text-primary)' }}
+                  >
                     {(user.email || 'U').charAt(0)}
                   </span>
                   <span>{proActive ? 'Pro' : 'Account'}</span>
                 </>
               ) : (
                 <>
-                  <User className="h-3.5 w-3.5 text-[#c82b1d]" />
+                  <User className="h-3.5 w-3.5" style={{ color: 'var(--accent)' }} />
                   <span>Sign In</span>
                 </>
               )}
@@ -740,10 +794,10 @@ export default function App() {
           </div>
         </header>
 
-        {/* CENTERPIECE (~65% height): Jesus portrait in the middle (or Pro custom photo) */}
+        {/* CENTERPIECE (~65% height): Theme-matched Jesus portrait (or Pro custom photo) */}
         <section
-          className="relative flex h-[65%] w-full items-end justify-center overflow-hidden bg-white px-4"
-          style={{ paddingTop: 'calc(var(--safe-top) + 3.5rem)' }}
+          className="relative flex h-[65%] w-full items-end justify-center overflow-hidden px-4"
+          style={{ paddingTop: 'calc(var(--safe-top) + 3.5rem)', backgroundColor: 'var(--bg-page)' }}
         >
           <div className="halo-glow" style={glowStyle} aria-hidden="true" />
           <img
@@ -751,7 +805,9 @@ export default function App() {
             alt="Jesus Christ"
             className={`relative z-10 max-h-full w-auto max-w-full select-none ${
               isCustomImage
-                ? 'h-full rounded-3xl object-contain object-center shadow-[0_12px_40px_rgba(44,20,24,0.12)]'
+                ? 'h-full rounded-3xl object-contain object-center shadow-lg'
+                : isDark
+                ? 'h-full object-contain object-bottom'
                 : 'h-full object-contain object-bottom mix-blend-multiply'
             }`}
             draggable={false}
@@ -759,44 +815,46 @@ export default function App() {
           <div className="portrait-vignette pointer-events-none absolute inset-0 z-20" />
         </section>
 
-        {/* BOTTOM PANEL (~35% height): Clean 4x2 grid of frosted pearl liquid-glass buttons */}
+        {/* BOTTOM PANEL (~35% height): Theme-aware 4x2 grid + Songs button */}
         <section
           className="relative z-30 flex h-[35%] w-full flex-col items-center justify-center px-3 pt-1 md:pb-3"
           style={{ paddingBottom: 'calc(var(--safe-bottom) + 0.55rem)' }}
         >
           <div className="liquid-glass flex min-h-0 w-full flex-1 flex-col justify-center rounded-[28px] p-3">
             <div className="grid h-full grid-cols-4 grid-rows-2 gap-2">
-              {/* Top row: Pray, Bible, Audio, Bookmarks */}
               <button
                 type="button"
                 onClick={() => setActiveView('pray')}
-                className="glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418]"
+                className="glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1"
+                style={{ color: 'var(--text-primary)' }}
               >
-                <Cross className="h-5 w-5 text-[#c82b1d]" />
+                <Cross className="h-5 w-5" style={{ color: 'var(--accent)' }} />
                 <span className="text-[11px] font-medium leading-tight">Pray</span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setActiveView('bible')}
-                className="glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418]"
+                className="glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1"
+                style={{ color: 'var(--text-primary)' }}
               >
-                <BookOpen className="h-5 w-5 text-[#6d453b]" />
+                <BookOpen className="h-5 w-5" style={{ color: 'var(--icon-muted)' }} />
                 <span className="text-[11px] font-medium leading-tight">Bible</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleToggleAudio}
-                className={`glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418] ${
+                className={`glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 ${
                   isPlayingAudio ? 'glass-btn-active' : ''
                 }`}
+                style={{ color: 'var(--text-primary)' }}
                 aria-pressed={isPlayingAudio}
               >
                 {isPlayingAudio ? (
-                  <Pause className="h-5 w-5 text-[#c82b1d]" />
+                  <Pause className="h-5 w-5" style={{ color: 'var(--accent)' }} />
                 ) : (
-                  <Music className="h-5 w-5 text-[#b8842d]" />
+                  <Music className="h-5 w-5" style={{ color: 'var(--accent-gold)' }} />
                 )}
                 <span className="text-[11px] font-medium leading-tight">
                   {isPlayingAudio ? 'Pause' : 'Audio'}
@@ -806,21 +864,22 @@ export default function App() {
               <button
                 type="button"
                 onClick={() => setActiveView('bookmarks')}
-                className="glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418]"
+                className="glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1"
+                style={{ color: 'var(--text-primary)' }}
               >
-                <Bookmark className="h-5 w-5 text-[#6d453b]" />
+                <Bookmark className="h-5 w-5" style={{ color: 'var(--icon-muted)' }} />
                 <span className="text-[11px] font-medium leading-tight">Bookmarks</span>
               </button>
 
-              {/* Bottom row: Timer, Edit Image, Edit Audio, Edit Name */}
               <button
                 type="button"
                 onClick={() => setActiveView('timer')}
-                className={`glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418] ${
+                className={`glass-btn flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 ${
                   timerRunning ? 'glass-btn-active' : ''
                 }`}
+                style={{ color: 'var(--text-primary)' }}
               >
-                <Clock className="h-5 w-5 text-[#b8842d]" />
+                <Clock className="h-5 w-5" style={{ color: 'var(--accent-gold)' }} />
                 <span className="text-[11px] font-medium leading-tight">
                   {timerRunning ? formatShortTime(remainingSeconds) : 'Timer'}
                 </span>
@@ -831,12 +890,16 @@ export default function App() {
                 onClick={() =>
                   requireProAccess('Edit Image', () => imageInputRef.current?.click())
                 }
-                className="glass-btn relative flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418]"
+                className="glass-btn relative flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1"
+                style={{ color: 'var(--text-primary)' }}
               >
                 {!proActive && (
-                  <Lock className="absolute right-2 top-2 h-3 w-3 text-[#2c1418]/40" />
+                  <Lock
+                    className="absolute right-2 top-2 h-3 w-3 opacity-55"
+                    style={{ color: 'var(--accent-gold)' }}
+                  />
                 )}
-                <ImagePlus className="h-5 w-5 text-[#6d453b]" />
+                <ImagePlus className="h-5 w-5" style={{ color: 'var(--icon-muted)' }} />
                 <span className="text-[11px] font-medium leading-tight">Edit Image</span>
               </button>
 
@@ -845,12 +908,16 @@ export default function App() {
                 onClick={() =>
                   requireProAccess('Edit Audio', () => audioInputRef.current?.click())
                 }
-                className="glass-btn relative flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418]"
+                className="glass-btn relative flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1"
+                style={{ color: 'var(--text-primary)' }}
               >
                 {!proActive && (
-                  <Lock className="absolute right-2 top-2 h-3 w-3 text-[#2c1418]/40" />
+                  <Lock
+                    className="absolute right-2 top-2 h-3 w-3 opacity-55"
+                    style={{ color: 'var(--accent-gold)' }}
+                  />
                 )}
-                <FileAudio className="h-5 w-5 text-[#6d453b]" />
+                <FileAudio className="h-5 w-5" style={{ color: 'var(--icon-muted)' }} />
                 <span className="text-[11px] font-medium leading-tight">Edit Audio</span>
               </button>
 
@@ -859,12 +926,16 @@ export default function App() {
                 onClick={() =>
                   requireProAccess('Edit Name', () => setActiveModal('editName'))
                 }
-                className="glass-btn relative flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1 text-[#2c1418]"
+                className="glass-btn relative flex flex-col items-center justify-center gap-1.5 rounded-2xl px-1"
+                style={{ color: 'var(--text-primary)' }}
               >
                 {!proActive && (
-                  <Lock className="absolute right-2 top-2 h-3 w-3 text-[#2c1418]/40" />
+                  <Lock
+                    className="absolute right-2 top-2 h-3 w-3 opacity-55"
+                    style={{ color: 'var(--accent-gold)' }}
+                  />
                 )}
-                <Pencil className="h-5 w-5 text-[#6d453b]" />
+                <Pencil className="h-5 w-5" style={{ color: 'var(--icon-muted)' }} />
                 <span className="text-[11px] font-medium leading-tight">Edit Name</span>
               </button>
             </div>
@@ -872,18 +943,22 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveModal('songs')}
-              className="glass-btn mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-2 text-xs font-medium text-[#2c1418]"
+              className="glass-btn mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-2 text-xs font-medium"
+              style={{ color: 'var(--text-primary)' }}
             >
-              <ListMusic className="h-4 w-4 text-[#b8842d]" />
+              <ListMusic className="h-4 w-4" style={{ color: 'var(--accent-gold)' }} />
               <span>Songs</span>
             </button>
           </div>
 
-          <div className="mt-2 flex items-center justify-center gap-2 text-[10px] tracking-wide text-[#8a7370]">
+          <div
+            className="mt-2 flex items-center justify-center gap-2 text-[10px] tracking-wide"
+            style={{ color: 'var(--text-muted)' }}
+          >
             <button
               type="button"
               onClick={() => setActiveModal('privacy')}
-              className="hover:text-[#2c1418] hover:underline"
+              className="hover:underline"
             >
               Privacy Policy
             </button>
@@ -891,7 +966,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => setActiveModal('terms')}
-              className="hover:text-[#2c1418] hover:underline"
+              className="hover:underline"
             >
               Terms &amp; Conditions
             </button>
@@ -903,12 +978,15 @@ export default function App() {
       {activeView === 'pray' && (
         <PrayView
           onClose={() => setActiveView(null)}
-          showHailMary={showHailMary}
-          onToggleHailMary={handleToggleHailMary}
           portraitSrc={displayPortrait}
           appTitle={displayTitle}
           glowStyle={glowStyle}
           isCustomImage={isCustomImage}
+          proActive={proActive}
+          onOpenPaywall={() => {
+            setStatusNotice('');
+            setActiveModal('paywall');
+          }}
         />
       )}
 

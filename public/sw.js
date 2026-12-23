@@ -1,4 +1,4 @@
-const CACHE_NAME = 'praise-my-lord-v5';
+const CACHE_NAME = 'praise-my-lord-v6';
 
 const PRECACHE_ASSETS = [
   '/',
@@ -6,6 +6,7 @@ const PRECACHE_ASSETS = [
   '/manifest.json',
   '/logo.png',
   '/jesus.png',
+  '/jesus-dark.png',
   '/icon-192.png',
   '/icon-512.png',
   '/hymn.mp3',
