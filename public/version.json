@@ -1,7 +1,7 @@
 {
-  "version": "1.0.2",
-  "versionCode": 3,
+  "version": "1.0.3",
+  "versionCode": 4,
   "minSupportedVersionCode": 1,
   "apkUrl": "https://pub-18074a8bd70f4fa4b7f6296056c25492.r2.dev/praise-my-lord.apk",
-  "notes": "Added Multilingual Christian Music Library, provider compliance adapters, MediaSession playback controls, and updated version metadata for in-app updates."
+  "notes": "Fixed Prayer Library native Android audio playback, added Telugu/Kannada/Tamil/Malayalam/Hindi translations for key healing & featured prayers, and added cache-busted APK updates."
 }

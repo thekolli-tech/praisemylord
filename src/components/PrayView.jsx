@@ -17,6 +17,7 @@ import {
   Trash2,
   X,
 } from 'lucide-react';
+import { Capacitor, registerPlugin } from '@capacitor/core';
 import {
   PRAYER_CATEGORIES,
   PRAYER_LANGUAGES,
@@ -24,6 +25,16 @@ import {
   VOICE_PERSONALITIES,
   getDailyPrayer,
 } from '../data/prayerLibrary';
+
+const BibleAudio = registerPlugin('BibleAudio');
+
+function isNativeAndroid() {
+  try {
+    return Capacitor.isNativePlatform() && Capacitor.getPlatform() === 'android';
+  } catch {
+    return false;
+  }
+}
 
 const STORAGE_KEYS = {
   lang: 'pml_prayer_lang_v1',
@@ -89,18 +100,49 @@ export default function PrayView({
   const dailyPrayer = useMemo(() => getDailyPrayer(), []);
 
   useEffect(() => {
+    let sub = null;
+    if (isNativeAndroid()) {
+      BibleAudio.addListener('stateChanged', (evt) => {
+        if (evt?.state === 'playing') {
+          setIsSpeaking(true);
+          setSpeechNotice('');
+        } else if (evt?.state === 'paused' || evt?.state === 'stopped' || evt?.state === 'completed') {
+          setIsSpeaking(false);
+        } else if (evt?.state === 'error' || evt?.state === 'voice_unavailable') {
+          setIsSpeaking(false);
+          setSpeechNotice(
+            evt?.message ||
+              'Install the selected language voice in Android Text-to-Speech settings to play.'
+          );
+        }
+      })
+        .then((handle) => {
+          sub = handle;
+        })
+        .catch(() => {});
+    }
     return () => {
-      if (typeof window !== 'undefined' && window.speechSynthesis) {
+      if (sub?.remove) sub.remove();
+      if (isNativeAndroid()) {
+        BibleAudio.stop().catch(() => {});
+      } else if (typeof window !== 'undefined' && window.speechSynthesis) {
         window.speechSynthesis.cancel();
       }
     };
   }, []);
 
   const stopSpeech = () => {
-    if (typeof window !== 'undefined' && window.speechSynthesis) {
+    if (isNativeAndroid()) {
+      BibleAudio.stop().catch(() => {});
+    } else if (typeof window !== 'undefined' && window.speechSynthesis) {
       window.speechSynthesis.cancel();
     }
     setIsSpeaking(false);
+  };
+
+  const hasTranslation = (prayer, lang = prayerLang) => {
+    if (!prayer) return false;
+    return lang === 'en' || Boolean(prayer.translations?.[lang]);
   };
 
   const getPrayerBody = (prayer) => {
@@ -130,31 +172,64 @@ export default function PrayView({
     });
   };
 
-  const handleToggleSpeech = () => {
+  const handleToggleSpeech = async () => {
     if (!selectedPrayer) return;
-    if (typeof window === 'undefined' || !window.speechSynthesis) {
-      setSpeechNotice('Voice narration is not supported on this device.');
-      return;
-    }
     if (isSpeaking) {
       stopSpeech();
       return;
     }
     setSpeechNotice('');
-    const langCfg = PRAYER_LANGUAGES.find((l) => l.code === prayerLang) || PRAYER_LANGUAGES[0];
+    const effectiveLang = hasTranslation(selectedPrayer, prayerLang) ? prayerLang : 'en';
+    const langCfg = PRAYER_LANGUAGES.find((l) => l.code === effectiveLang) || PRAYER_LANGUAGES[0];
     const body = getPrayerBody(selectedPrayer);
+    const rate = proActive ? voicePrefs.rate : 0.9;
+
+    // 1. Native Android TTS Foreground Service (works reliably on real Android APKs)
+    if (isNativeAndroid()) {
+      try {
+        const avail = await BibleAudio.checkVoiceAvailability({ langCode: effectiveLang });
+        if (!avail?.available) {
+          setSpeechNotice(
+            `No ${langCfg.nativeName} voice installed on this device. Install it in Android Text-to-Speech settings to listen.`
+          );
+          return;
+        }
+        const paragraphs = body
+          .split(/\n{2,}/)
+          .map((p) => p.trim())
+          .filter(Boolean);
+        await BibleAudio.startChapter({
+          title: selectedPrayer.title,
+          subtitle: appTitle || 'Praise My Lord',
+          langCode: effectiveLang,
+          verses: paragraphs.length > 0 ? paragraphs : [body],
+          startVerseIndex: 0,
+          rate,
+        });
+        setIsSpeaking(true);
+      } catch {
+        setSpeechNotice('Unable to start prayer audio on this device.');
+      }
+      return;
+    }
+
+    // 2. Web / PWA fallback (Web Speech API)
+    if (typeof window === 'undefined' || !window.speechSynthesis) {
+      setSpeechNotice('Voice narration is not supported on this device.');
+      return;
+    }
     const utt = new SpeechSynthesisUtterance(body);
     utt.lang = langCfg.speechLang;
-    utt.rate = proActive ? voicePrefs.rate : 0.9;
+    utt.rate = rate;
     utt.pitch = proActive ? voicePrefs.pitch : 0.95;
 
     const voices = window.speechSynthesis.getVoices();
     const matched = voices.find((v) =>
-      v.lang?.toLowerCase().startsWith(prayerLang.toLowerCase())
+      v.lang?.toLowerCase().startsWith(effectiveLang.toLowerCase())
     );
     if (matched) {
       utt.voice = matched;
-    } else if (prayerLang !== 'en') {
+    } else if (effectiveLang !== 'en') {
       setSpeechNotice(`No native ${langCfg.nativeName} voice installed on this device yet.`);
     }
 
@@ -360,6 +435,21 @@ export default function PrayView({
                     </button>
                   </div>
                 </div>
+
+                {prayerLang !== 'en' && !hasTranslation(selectedPrayer, prayerLang) && (
+                  <p
+                    className="mb-4 rounded-xl border px-3 py-2 text-[11px]"
+                    style={{
+                      backgroundColor: 'var(--bg-input)',
+                      borderColor: 'var(--border-subtle)',
+                      color: 'var(--accent-gold)',
+                    }}
+                  >
+                    Showing English ·{' '}
+                    {PRAYER_LANGUAGES.find((l) => l.code === prayerLang)?.nativeName} translation
+                    coming soon.
+                  </p>
+                )}
 
                 <div
                   className="font-sacred whitespace-pre-line"

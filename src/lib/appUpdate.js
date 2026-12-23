@@ -2,8 +2,8 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { App as CapApp } from '@capacitor/app';
 
 // Keep in sync with package.json, public/version.json, and android/app/build.gradle
-export const APP_VERSION = '1.0.2';
-export const APP_VERSION_CODE = 3;
+export const APP_VERSION = '1.0.3';
+export const APP_VERSION_CODE = 4;
 
 const REMOTE_VERSION_URL =
   import.meta.env.VITE_UPDATE_MANIFEST_URL ||
@@ -64,7 +64,9 @@ export async function checkForAppUpdate() {
         return {
           version: String(remote.version || ''),
           versionCode: remoteCode,
-          apkUrl: remote.apkUrl,
+          apkUrl: remote.apkUrl.includes('?')
+            ? `${remote.apkUrl}&v=${remoteCode}`
+            : `${remote.apkUrl}?v=${remoteCode}`,
           sha256: typeof remote.sha256 === 'string' ? remote.sha256.trim() : '',
           notes: typeof remote.notes === 'string' ? remote.notes.trim() : '',
         };
@@ -131,8 +133,12 @@ export async function downloadAndInstallUpdate(apkUrl, onProgress, expectedSha25
     if (onProgress) onProgress(event);
   });
 
+  const cacheBustedUrl = apkUrl.includes('?')
+    ? `${apkUrl}&t=${Date.now()}`
+    : `${apkUrl}?t=${Date.now()}`;
+
   try {
-    return await AppUpdater.downloadAndInstall({ apkUrl, expectedSha256 });
+    return await AppUpdater.downloadAndInstall({ apkUrl: cacheBustedUrl, expectedSha256 });
   } finally {
     await listener.remove().catch(() => {});
   }

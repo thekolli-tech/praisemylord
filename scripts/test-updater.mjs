@@ -181,14 +181,13 @@ test('Red-Letter ranges highlight Matthew 5:3 and John 3:3, not John 3:16 narrat
   assert.equal(isRedLetterVerse('Genesis', 1, 1), false);
 });
 
-test('Live public/version.json passes manifest validation (offers v3 to installed v2)', () => {
+test('Live public/version.json passes manifest validation (offers v4 to installed v2/v3)', () => {
   const manifest = JSON.parse(fs.readFileSync('public/version.json', 'utf8'));
-  const resForV2 = evaluateManifest(manifest, 2);
-  assert.equal(resForV2.update, true);
-  assert.equal(manifest.versionCode, 3);
-  assert.equal(manifest.version, '1.0.2');
-  const resForV3 = evaluateManifest(manifest, 3);
-  assert.equal(resForV3.update, false);
+  assert.equal(evaluateManifest(manifest, 2).update, true);
+  assert.equal(evaluateManifest(manifest, 3).update, true);
+  assert.equal(manifest.versionCode, 4);
+  assert.equal(manifest.version, '1.0.3');
+  assert.equal(evaluateManifest(manifest, 4).update, false);
 });
 
 console.log(`\nResults: ${passed} passed, ${failed} failed.`);
