@@ -6,6 +6,7 @@ import {
   Cross,
   Download,
   FileAudio,
+  Headphones,
   ImagePlus,
   ListMusic,
   Lock,
@@ -59,6 +60,7 @@ import WelcomeScreen from './components/WelcomeScreen';
 import UpdateModal from './components/UpdateModal';
 import ComingSoonModal from './components/ComingSoonModal';
 import SubscriptionModal from './components/SubscriptionModal';
+import BibleAudioView from './components/BibleAudioView';
 import { APP_VERSION, checkForAppUpdate } from './lib/appUpdate';
 import { useTheme } from './lib/theme';
 
@@ -940,15 +942,27 @@ export default function App() {
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={() => setActiveModal('songs')}
-              className="glass-btn mt-2 flex w-full items-center justify-center gap-2 rounded-2xl py-2 text-xs font-medium"
-              style={{ color: 'var(--text-primary)' }}
-            >
-              <ListMusic className="h-4 w-4" style={{ color: 'var(--accent-gold)' }} />
-              <span>Songs</span>
-            </button>
+            <div className="mt-2 grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setActiveView('bibleAudio')}
+                className="glass-btn flex w-full items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-medium"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <Headphones className="h-4 w-4" style={{ color: 'var(--accent)' }} />
+                <span>Listen Bible</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveModal('songs')}
+                className="glass-btn flex w-full items-center justify-center gap-1.5 rounded-2xl py-2 text-xs font-medium"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <ListMusic className="h-4 w-4" style={{ color: 'var(--accent-gold)' }} />
+                <span>Songs</span>
+              </button>
+            </div>
           </div>
 
           <div
@@ -1007,6 +1021,7 @@ export default function App() {
             setStatusNotice('');
             setActiveModal('paywall');
           }}
+          onOpenAudio={() => setActiveView('bibleAudio')}
           currentBook={lastRead.book}
           currentBookId={lastRead.bookId}
           currentChapter={lastRead.chapter}
@@ -1018,6 +1033,25 @@ export default function App() {
           onChangeFontSize={handleChangeFontSize}
           redLetter={redLetter}
           onToggleRedLetter={handleToggleRedLetter}
+        />
+      )}
+
+      {activeView === 'bibleAudio' && (
+        <BibleAudioView
+          onClose={() => setActiveView(null)}
+          initialLanguage={effectiveBibleLanguage}
+          initialBookId={lastRead.bookId || 'GEN'}
+          initialChapter={lastRead.chapter || 1}
+          proActive={proActive}
+          onOpenPaywall={() => {
+            setStatusNotice('');
+            setActiveModal('paywall');
+          }}
+          onOpenReader={(bookName, chNum, bId, lCode) => {
+            handleNavigateBible(bookName, chNum, null, bId);
+            handleSelectBibleLanguage(lCode);
+            setActiveView('bible');
+          }}
         />
       )}
 

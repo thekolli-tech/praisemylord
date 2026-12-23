@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Copy,
   Globe,
+  Headphones,
   Lock,
   Search,
   Share2,
@@ -54,6 +55,7 @@ export default function BibleView({
   onSelectLanguage,
   hasPremiumAccess = false,
   onOpenPaywall,
+  onOpenAudio,
   currentBook,
   currentBookId,
   currentChapter,
@@ -355,6 +357,18 @@ export default function BibleView({
             >
               {ui.redLetter}
             </button>
+
+            {onOpenAudio && (
+              <button
+                type="button"
+                onClick={onOpenAudio}
+                className="glass-btn flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-medium"
+                style={{ color: 'var(--text-primary)' }}
+              >
+                <Headphones className="h-3 w-3" style={{ color: 'var(--accent-gold)' }} />
+                <span>Listen</span>
+              </button>
+            )}
 
             <span className="text-[10px] tracking-wider uppercase text-[#8a7370]">
               {loadingBible ? ui.loading : bibleSource === 'fallback' ? 'KJV Lite' : langCfg.nativeName}
