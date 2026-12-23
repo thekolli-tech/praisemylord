@@ -1,0 +1,9 @@
+{
+  "appId": "com.praisemylord.app",
+  "appName": "Praise My Lord",
+  "webDir": "dist",
+  "backgroundColor": "#ffffff",
+  "server": {
+    "androidScheme": "https"
+  }
+}

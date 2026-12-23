@@ -1,0 +1,23 @@
+# Dependencies
+node_modules/
+
+# Build output (Android copies from dist via cap sync)
+dist/
+
+# Environment variables & secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & OS files
+*.log
+.DS_Store
+Thumbs.db
+
+# Android build artifacts
+android/.gradle/
+android/app/build/
+android/build/
+android/local.properties
+*.keystore
+*.jks
