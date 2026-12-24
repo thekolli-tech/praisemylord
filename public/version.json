@@ -1,7 +1,7 @@
 {
-  "version": "1.0.4",
-  "versionCode": 5,
+  "version": "1.0.5",
+  "versionCode": 6,
   "minSupportedVersionCode": 1,
   "apkUrl": "https://pub-18074a8bd70f4fa4b7f6296056c25492.r2.dev/praise-my-lord.apk",
-  "notes": "Added Vocals/Instrumental badges, in-app Lyrics viewer, and full public-domain lyrics for Amazing Grace, Silent Night, and Joy to the World."
+  "notes": "Added World Bible Versions browser with 1,500+ free public-domain and open-license Bible translations (BSB, WEB, ASV, BBE, DBY, DRA, KJV, and global languages) with offline chapter caching."
 }

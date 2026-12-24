@@ -22,6 +22,7 @@ import {
   getLanguageConfig,
 } from '../data/bibleLanguages';
 import { getDownloadedLanguageCodes } from '../lib/bibleStore';
+import WorldBibleModal from './WorldBibleModal';
 
 function getChaptersMap(book) {
   if (!book) return {};
@@ -71,6 +72,7 @@ export default function BibleView({
   const [selectorOpen, setSelectorOpen] = useState(false);
   const [selectorBookId, setSelectorBookId] = useState(currentBookId || 'JHN');
   const [langOpen, setLangOpen] = useState(false);
+  const [worldOpen, setWorldOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [selectedVerse, setSelectedVerse] = useState(null); // { book, bookId, chapter, verse, text }
@@ -344,9 +346,20 @@ export default function BibleView({
               </button>
             </div>
 
-            <button
-              type="button"
-              onClick={onToggleRedLetter}
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => setWorldOpen(true)}
+                className="flex items-center gap-1 rounded-full border border-[#b8842d]/30 bg-[#fcf6eb] px-2.5 py-1 text-[11px] font-medium text-[#7d5717] active:bg-[#f5ebd6]"
+                aria-label="Browse all Bible versions"
+              >
+                <Globe className="h-3 w-3" />
+                <span>Versions</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={onToggleRedLetter}
               className={`rounded-full border px-3 py-1 text-[11px] font-medium tracking-wide transition ${
                 redLetter
                   ? 'border-[#c82b1d]/35 bg-[#c82b1d]/10 text-[#b02216]'
@@ -357,6 +370,7 @@ export default function BibleView({
             >
               {ui.redLetter}
             </button>
+            </div>
 
             {onOpenAudio && (
               <button
@@ -794,6 +808,10 @@ export default function BibleView({
               </div>
             </div>
           </div>
+        )}
+
+        {worldOpen && (
+          <WorldBibleModal onClose={() => setWorldOpen(false)} fontSize={fontSize} />
         )}
       </div>
     </div>
